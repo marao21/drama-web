@@ -1,0 +1,249 @@
+"use strict";
+
+/**
+ * Ponte com a YouTube Data API v3.
+ *
+ * Aqui não se hospeda nem se baixa vídeo nenhum: a API devolve o que é público
+ * e oficial — título, capa em alta e o ID do vídeo — e quem toca é o player
+ * embutido do próprio YouTube. É o uso previsto nos termos, e a monetização
+ * continua com o canal.
+ *
+ * A chave nunca chega ao navegador: ela fica na variável de ambiente
+ * YOUTUBE_API_KEY e só este arquivo a usa.
+ */
+
+const API = "https://www.googleapis.com/youtube/v3";
+const TIMEOUT_MS = 10000;
+
+// A cota diária é de 10.000 unidades, e cada lista custa 1. Guardar a resposta
+// por 15 minutos é o que faz o app aguentar muita gente sem estourar a cota.
+const CACHE_MS = 15 * 60 * 1000;
+const CACHE_MAX = 300;
+
+const cache = new Map();
+
+function lerCache(chaveCache) {
+  const item = cache.get(chaveCache);
+  if (!item) return null;
+  if (Date.now() - item.em > CACHE_MS) {
+    cache.delete(chaveCache);
+    return null;
+  }
+  return item.corpo;
+}
+
+function gravarCache(chaveCache, corpo) {
+  if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value);
+  cache.set(chaveCache, { em: Date.now(), corpo });
+}
+
+function falha(status, mensagem, codigo) {
+  const err = new Error(mensagem);
+  err.status = status;
+  err.codigo = codigo || "erro";
+  return err;
+}
+
+/** Uma chamada à API, com cache e com os erros já traduzidos. */
+async function pedir(recurso, params, chave) {
+  const chaveCache = `${recurso}?${new URLSearchParams(params).toString()}`;
+  const guardado = lerCache(chaveCache);
+  if (guardado) return guardado;
+
+  const q = new URLSearchParams({ ...params, key: chave });
+  const controle = new AbortController();
+  const relogio = setTimeout(() => controle.abort(), TIMEOUT_MS);
+
+  let res;
+  try {
+    res = await fetch(`${API}/${recurso}?${q.toString()}`, { signal: controle.signal });
+  } catch (err) {
+    throw falha(504, "O YouTube não respondeu a tempo. Tente de novo.", "timeout");
+  } finally {
+    clearTimeout(relogio);
+  }
+
+  const corpo = await res.json().catch(() => null);
+
+  if (!res.ok) {
+    const motivo =
+      (corpo && corpo.error && corpo.error.errors && corpo.error.errors[0] && corpo.error.errors[0].reason) || "";
+    if (motivo === "quotaExceeded" || motivo === "dailyLimitExceeded") {
+      throw falha(429, "A cota diária da API do YouTube acabou. Ela zera à meia-noite no Pacífico.", "cota");
+    }
+    if (motivo === "keyInvalid") {
+      throw falha(400, "A chave da API foi recusada. Confira se você copiou ela inteira.", "chave_invalida");
+    }
+    if (res.status === 403) {
+      throw falha(403, "A chave existe mas não tem permissão: ative a YouTube Data API v3 nela.", "chave_sem_permissao");
+    }
+    throw falha(res.status, (corpo && corpo.error && corpo.error.message) || "O YouTube recusou o pedido.", "api");
+  }
+
+  gravarCache(chaveCache, corpo);
+  return corpo;
+}
+
+/** A maior capa que o vídeo ou a playlist tiver. */
+function melhorCapa(thumbs) {
+  if (!thumbs) return null;
+  const ordem = ["maxres", "standard", "high", "medium", "default"];
+  for (const nome of ordem) {
+    if (thumbs[nome] && thumbs[nome].url) return thumbs[nome].url;
+  }
+  return null;
+}
+
+/** PT4M13S -> 253 */
+function duracaoEmSegundos(iso) {
+  if (!iso) return 0;
+  const m = /^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(iso);
+  if (!m) return 0;
+  return Number(m[1] || 0) * 86400 + Number(m[2] || 0) * 3600 + Number(m[3] || 0) * 60 + Number(m[4] || 0);
+}
+
+/**
+ * Entende o que a pessoa colou: link do canal, @arroba, ID UC..., link de
+ * playlist ou o ID da playlist solto.
+ */
+function entenderReferencia(bruto) {
+  const texto = String(bruto || "").trim();
+  if (!texto) return null;
+
+  if (/^https?:\/\//i.test(texto) || /^(www\.)?youtube\.com/i.test(texto) || /^youtu\.be/i.test(texto)) {
+    let url;
+    try {
+      url = new URL(texto.startsWith("http") ? texto : `https://${texto}`);
+    } catch (e) {
+      return null;
+    }
+    const lista = url.searchParams.get("list");
+    if (lista) return { tipo: "playlist", valor: lista };
+
+    const partes = url.pathname.split("/").filter(Boolean);
+    for (let i = 0; i < partes.length; i += 1) {
+      const parte = partes[i];
+      if (parte.startsWith("@")) return { tipo: "arroba", valor: parte };
+      if (parte === "channel" && partes[i + 1]) return { tipo: "id", valor: partes[i + 1] };
+      if ((parte === "user" || parte === "c") && partes[i + 1]) return { tipo: "usuario", valor: partes[i + 1] };
+    }
+    return null;
+  }
+
+  if (texto.startsWith("@")) return { tipo: "arroba", valor: texto };
+  if (/^UC[\w-]{20,}$/.test(texto)) return { tipo: "id", valor: texto };
+  if (/^(PL|UU|OL|RD)[\w-]{10,}$/.test(texto)) return { tipo: "playlist", valor: texto };
+  return { tipo: "arroba", valor: `@${texto}` };
+}
+
+/** Do que a pessoa colou até o canal de verdade, com a pasta de uploads. */
+async function acharCanal(bruto, chave) {
+  const ref = entenderReferencia(bruto);
+  if (!ref) throw falha(400, "Não reconheci esse link. Cole o endereço do canal ou da playlist.", "ref_invalida");
+  if (ref.tipo === "playlist") return { playlistSolta: ref.valor };
+
+  const params = { part: "snippet,contentDetails,statistics" };
+  if (ref.tipo === "id") params.id = ref.valor;
+  else if (ref.tipo === "arroba") params.forHandle = ref.valor;
+  else params.forUsername = ref.valor;
+
+  const corpo = await pedir("channels", params, chave);
+  const canal = corpo.items && corpo.items[0];
+  if (!canal) throw falha(404, "Não achei esse canal no YouTube. Confira o endereço.", "canal_nao_achado");
+
+  return {
+    id: canal.id,
+    nome: canal.snippet.title,
+    descricao: canal.snippet.description || "",
+    foto: melhorCapa(canal.snippet.thumbnails),
+    uploads: canal.contentDetails.relatedPlaylists.uploads,
+    inscritos: (canal.statistics && canal.statistics.subscriberCount) || null
+  };
+}
+
+/** As playlists do canal: cada uma é uma novela, e a capa dela é o cartaz. */
+async function seriesDoCanal(canalId, chave, pagina) {
+  const params = { part: "snippet,contentDetails", channelId: canalId, maxResults: "50" };
+  if (pagina) params.pageToken = pagina;
+
+  const corpo = await pedir("playlists", params, chave);
+  const series = (corpo.items || []).map((item) => ({
+    playlist: item.id,
+    titulo: item.snippet.title,
+    descricao: item.snippet.description || "",
+    capa: melhorCapa(item.snippet.thumbnails),
+    episodios: (item.contentDetails && item.contentDetails.itemCount) || 0,
+    canal: item.snippet.channelTitle,
+    canalId: item.snippet.channelId
+  }));
+
+  return { series: series.filter((s) => s.episodios > 0), proxima: corpo.nextPageToken || null };
+}
+
+/** Os episódios de uma playlist, já com a duração de cada um. */
+async function episodiosDaPlaylist(playlistId, chave, pagina) {
+  const params = { part: "snippet,contentDetails", playlistId, maxResults: "50" };
+  if (pagina) params.pageToken = pagina;
+
+  const corpo = await pedir("playlistItems", params, chave);
+
+  const itens = (corpo.items || [])
+    .filter((item) => {
+      const t = item.snippet.title;
+      // O YouTube devolve o lugar vazio quando o vídeo virou privado.
+      return t !== "Private video" && t !== "Deleted video" && item.contentDetails && item.contentDetails.videoId;
+    })
+    .map((item) => ({
+      video: item.contentDetails.videoId,
+      titulo: item.snippet.title,
+      capa: melhorCapa(item.snippet.thumbnails),
+      posicao: item.snippet.position,
+      canal: item.snippet.videoOwnerChannelTitle || item.snippet.channelTitle,
+      publicado: item.contentDetails.videoPublishedAt || item.snippet.publishedAt,
+      segundos: 0
+    }));
+
+  // Uma chamada só traz a duração de até 50 vídeos — custa 1 unidade de cota.
+  if (itens.length) {
+    try {
+      const detalhes = await pedir(
+        "videos",
+        { part: "contentDetails", id: itens.map((i) => i.video).join(",") },
+        chave
+      );
+      const porId = new Map((detalhes.items || []).map((v) => [v.id, duracaoEmSegundos(v.contentDetails.duration)]));
+      for (const item of itens) item.segundos = porId.get(item.video) || 0;
+    } catch (err) {
+      // Sem a duração o app funciona igual; não vale derrubar a tela por isso.
+    }
+  }
+
+  return { episodios: itens, proxima: corpo.nextPageToken || null };
+}
+
+/** Dados de uma playlist avulsa, para quando a pessoa cola o link dela. */
+async function umaPlaylist(playlistId, chave) {
+  const corpo = await pedir("playlists", { part: "snippet,contentDetails", id: playlistId }, chave);
+  const item = corpo.items && corpo.items[0];
+  if (!item) throw falha(404, "Não achei essa playlist. Ela pode estar privada.", "playlist_nao_achada");
+  return {
+    playlist: item.id,
+    titulo: item.snippet.title,
+    descricao: item.snippet.description || "",
+    capa: melhorCapa(item.snippet.thumbnails),
+    episodios: (item.contentDetails && item.contentDetails.itemCount) || 0,
+    canal: item.snippet.channelTitle,
+    canalId: item.snippet.channelId
+  };
+}
+
+module.exports = {
+  acharCanal,
+  seriesDoCanal,
+  episodiosDaPlaylist,
+  umaPlaylist,
+  entenderReferencia,
+  duracaoEmSegundos,
+  melhorCapa,
+  falha
+};

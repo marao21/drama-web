@@ -1,0 +1,78 @@
+"use strict";
+
+/**
+ * A única porta que o app de dramas usa para falar com o YouTube.
+ *
+ * Ações:
+ *   /api/dramas?acao=canal&ref=@algum        -> acha o canal (ou a playlist colada)
+ *   /api/dramas?acao=series&canal=UC...      -> as novelas daquele canal
+ *   /api/dramas?acao=playlist&id=PL...       -> uma novela avulsa
+ *   /api/dramas?acao=episodios&playlist=PL.. -> os episódios, com duração
+ */
+
+const yt = require("./_lib/youtube");
+
+/** Chave do ambiente; em último caso, a que a pessoa guardou no aparelho. */
+function pegarChave(req) {
+  const daPagina = ((req.query && req.query.chave) || "").trim();
+  return process.env.YOUTUBE_API_KEY || daPagina;
+}
+
+module.exports = async function handler(req, res) {
+  const q = req.query || {};
+  const chave = pegarChave(req);
+
+  if (!chave) {
+    res.status(400).json({
+      erro: "Falta a chave da YouTube Data API v3. Guarde ela no app ou na variável YOUTUBE_API_KEY.",
+      codigo: "sem_chave"
+    });
+    return;
+  }
+
+  try {
+    let corpo;
+
+    switch (q.acao) {
+      case "canal": {
+        const achado = await yt.acharCanal(q.ref, chave);
+        if (achado.playlistSolta) {
+          // A pessoa colou o link de uma novela, não de um canal.
+          const serie = await yt.umaPlaylist(achado.playlistSolta, chave);
+          corpo = { tipo: "playlist", serie };
+        } else {
+          corpo = { tipo: "canal", canal: achado };
+        }
+        break;
+      }
+
+      case "series": {
+        if (!q.canal) throw yt.falha(400, "Diga de qual canal.", "sem_canal");
+        corpo = await yt.seriesDoCanal(q.canal, chave, q.pagina);
+        break;
+      }
+
+      case "playlist": {
+        if (!q.id) throw yt.falha(400, "Diga qual playlist.", "sem_playlist");
+        corpo = { serie: await yt.umaPlaylist(q.id, chave) };
+        break;
+      }
+
+      case "episodios": {
+        if (!q.playlist) throw yt.falha(400, "Diga de qual novela.", "sem_playlist");
+        corpo = await yt.episodiosDaPlaylist(q.playlist, chave, q.pagina);
+        break;
+      }
+
+      default:
+        throw yt.falha(400, "Ação desconhecida.", "acao_invalida");
+    }
+
+    // A CDN guarda por 15 minutos e serve a cópia velha enquanto renova:
+    // é o que protege a cota da API nos horários de pico.
+    res.setHeader("Cache-Control", "public, s-maxage=900, stale-while-revalidate=3600");
+    res.status(200).json(corpo);
+  } catch (err) {
+    res.status(err.status || 500).json({ erro: err.message, codigo: err.codigo || "erro" });
+  }
+};

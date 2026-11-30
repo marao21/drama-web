@@ -1,0 +1,732 @@
+"use strict";
+
+/**
+ * App de novelinhas em episódios.
+ *
+ * O que ele faz: lê os canais que você escolheu pela YouTube Data API, mostra
+ * as playlists como novelas (a capa da playlist é o cartaz) e toca os
+ * episódios no player oficial do YouTube, um atrás do outro.
+ *
+ * O que ele não faz, de propósito: baixar, rehospedar ou servir vídeo. O vídeo
+ * vem sempre do YouTube, no player deles, e a visualização conta para o canal.
+ */
+
+const GUARDA = {
+  chave: "drama.chave",
+  canais: "drama.canais",
+  series: "drama.series",
+  progresso: "drama.progresso",
+  favoritos: "drama.favoritos"
+};
+
+const CACHE_SERIES_MS = 60 * 60 * 1000;
+
+const estado = {
+  chave: "",
+  canais: [],
+  series: [],
+  favoritos: [],
+  progresso: {},
+  filtro: "todos",
+  busca: "",
+  serieAtual: null, // { serie, episodios, proxima }
+  tocando: null, // { playlist, indice }
+  player: null,
+  pedidos: 0
+};
+
+/* ------------------------------------------------------------------ guarda */
+
+function ler(chave, padrao) {
+  try {
+    const bruto = localStorage.getItem(chave);
+    return bruto ? JSON.parse(bruto) : padrao;
+  } catch (e) {
+    return padrao;
+  }
+}
+
+function gravar(chave, valor) {
+  try {
+    localStorage.setItem(chave, JSON.stringify(valor));
+  } catch (e) {
+    /* aparelho sem espaço: o app continua, só não lembra */
+  }
+}
+
+function carregarEstado() {
+  estado.chave = ler(GUARDA.chave, "") || "";
+  estado.canais = ler(GUARDA.canais, []) || [];
+  estado.favoritos = ler(GUARDA.favoritos, []) || [];
+  estado.progresso = ler(GUARDA.progresso, {}) || {};
+}
+
+/* -------------------------------------------------------------------- html */
+
+const $ = (id) => document.getElementById(id);
+
+function el(tag, props, filhos) {
+  const node = document.createElement(tag);
+  if (props) {
+    for (const [nome, valor] of Object.entries(props)) {
+      if (valor === null || valor === undefined || valor === false) continue;
+      if (nome === "texto") node.textContent = valor;
+      else if (nome === "classe") node.className = valor;
+      else node.setAttribute(nome, valor);
+    }
+  }
+  for (const filho of [].concat(filhos || [])) {
+    if (filho) node.appendChild(typeof filho === "string" ? document.createTextNode(filho) : filho);
+  }
+  return node;
+}
+
+function limpar(node) {
+  while (node.firstChild) node.removeChild(node.firstChild);
+}
+
+function mostrarAviso(id, texto, tipo) {
+  const node = $(id);
+  node.textContent = texto || "";
+  if (tipo) node.setAttribute("data-tipo", tipo);
+  else node.removeAttribute("data-tipo");
+}
+
+function esperando(ligado) {
+  estado.pedidos += ligado ? 1 : -1;
+  if (estado.pedidos < 0) estado.pedidos = 0;
+  $("carregando").hidden = estado.pedidos === 0;
+}
+
+function duracao(segundos) {
+  if (!segundos) return "";
+  const h = Math.floor(segundos / 3600);
+  const m = Math.floor((segundos % 3600) / 60);
+  const s = segundos % 60;
+  const dois = (n) => String(n).padStart(2, "0");
+  return h ? `${h}:${dois(m)}:${dois(s)}` : `${m}:${dois(s)}`;
+}
+
+/* --------------------------------------------------------------------- api */
+
+async function api(params) {
+  const q = new URLSearchParams(params);
+  if (estado.chave) q.set("chave", estado.chave);
+
+  esperando(true);
+  try {
+    const res = await fetch(`/api/dramas?${q.toString()}`);
+    const corpo = await res.json().catch(() => null);
+    if (!res.ok) {
+      const err = new Error((corpo && corpo.erro) || "O servidor não respondeu direito.");
+      err.codigo = (corpo && corpo.codigo) || "erro";
+      throw err;
+    }
+    return corpo;
+  } finally {
+    esperando(false);
+  }
+}
+
+/* ------------------------------------------------------------------ canais */
+
+/** Acha o canal (ou a playlist) e guarda na lista do aparelho. */
+async function adicionarCanal(ref) {
+  const achado = await api({ acao: "canal", ref });
+
+  if (achado.tipo === "playlist") {
+    const serie = achado.serie;
+    if (estado.canais.some((c) => c.playlist === serie.playlist)) {
+      throw new Error("Essa novela já está na lista.");
+    }
+    estado.canais.push({
+      tipo: "playlist",
+      playlist: serie.playlist,
+      nome: serie.titulo,
+      foto: serie.capa,
+      canal: serie.canal
+    });
+  } else {
+    const canal = achado.canal;
+    if (estado.canais.some((c) => c.id === canal.id)) {
+      throw new Error("Esse canal já está na lista.");
+    }
+    estado.canais.push({
+      tipo: "canal",
+      id: canal.id,
+      nome: canal.nome,
+      foto: canal.foto,
+      uploads: canal.uploads
+    });
+  }
+
+  gravar(GUARDA.canais, estado.canais);
+  localStorage.removeItem(GUARDA.series);
+}
+
+function tirarCanal(chaveDoItem) {
+  estado.canais = estado.canais.filter((c) => (c.id || c.playlist) !== chaveDoItem);
+  gravar(GUARDA.canais, estado.canais);
+  localStorage.removeItem(GUARDA.series);
+  estado.series = [];
+}
+
+/* ------------------------------------------------------------------ novelas */
+
+/**
+ * Junta as novelas de todos os canais. Guarda o resultado por uma hora: a cota
+ * da API é por dia, e reabrir o app não deveria custar nada.
+ */
+async function carregarSeries(forcar) {
+  if (!forcar) {
+    const cache = ler(GUARDA.series, null);
+    if (cache && Date.now() - cache.em < CACHE_SERIES_MS && cache.series.length) {
+      estado.series = cache.series;
+      return;
+    }
+  }
+
+  const juntas = [];
+  const problemas = [];
+
+  for (const item of estado.canais) {
+    if (item.tipo === "playlist") {
+      juntas.push({
+        playlist: item.playlist,
+        titulo: item.nome,
+        capa: item.foto,
+        episodios: 0,
+        canal: item.canal || item.nome,
+        canalId: item.playlist,
+        descricao: ""
+      });
+      continue;
+    }
+
+    try {
+      const resposta = await api({ acao: "series", canal: item.id });
+      for (const serie of resposta.series) juntas.push(serie);
+
+      // Canal que publica episódio solto, sem playlist: a pasta de uploads
+      // vira uma novela só, para o conteúdo não ficar invisível.
+      if (!resposta.series.length && item.uploads) {
+        juntas.push({
+          playlist: item.uploads,
+          titulo: `Últimos vídeos — ${item.nome}`,
+          capa: item.foto,
+          episodios: 0,
+          canal: item.nome,
+          canalId: item.id,
+          descricao: ""
+        });
+      }
+    } catch (err) {
+      problemas.push(`${item.nome}: ${err.message}`);
+      if (err.codigo === "cota" || err.codigo === "sem_chave" || err.codigo === "chave_invalida") break;
+    }
+  }
+
+  estado.series = juntas;
+  if (juntas.length) gravar(GUARDA.series, { em: Date.now(), series: juntas });
+  if (problemas.length) mostrarAviso("aviso-inicio", problemas.join(" · "), "erro");
+  else mostrarAviso("aviso-inicio", "");
+}
+
+function seriesNaTela() {
+  const busca = estado.busca.trim().toLowerCase();
+  return estado.series.filter((serie) => {
+    if (estado.filtro === "favoritos" && !estado.favoritos.includes(serie.playlist)) return false;
+    if (estado.filtro !== "todos" && estado.filtro !== "favoritos" && serie.canalId !== estado.filtro) return false;
+    if (busca && !`${serie.titulo} ${serie.canal}`.toLowerCase().includes(busca)) return false;
+    return true;
+  });
+}
+
+/* ------------------------------------------------------------------ desenho */
+
+function cartaoDeSerie(serie) {
+  const visto = estado.progresso[serie.playlist];
+  const capa = el("div", { classe: "cartao-capa" }, [
+    el("img", { src: serie.capa || "assets/icon-512.png", alt: "", loading: "lazy" }),
+    serie.episodios ? el("span", { classe: "cartao-selo", texto: `${serie.episodios} ep.` }) : null,
+    visto && visto.total
+      ? el("i", {
+          classe: "cartao-progresso",
+          style: `width:${Math.min(100, Math.round(((visto.indice + 1) / visto.total) * 100))}%`
+        })
+      : null
+  ]);
+
+  const cartao = el("button", { classe: "cartao", type: "button" }, [
+    capa,
+    el("span", { classe: "cartao-titulo", texto: serie.titulo }),
+    el("span", { classe: "cartao-canal", texto: serie.canal || "" })
+  ]);
+  cartao.addEventListener("click", () => {
+    location.hash = `#/serie/${serie.playlist}`;
+  });
+  return cartao;
+}
+
+function desenharFiltros() {
+  const node = $("filtros");
+  limpar(node);
+
+  const opcoes = [{ valor: "todos", nome: "Todos" }];
+  if (estado.favoritos.length) opcoes.push({ valor: "favoritos", nome: "Favoritos" });
+  for (const canal of estado.canais) {
+    if (canal.tipo === "canal") opcoes.push({ valor: canal.id, nome: canal.nome });
+  }
+
+  if (opcoes.length < 2) return;
+
+  for (const opcao of opcoes) {
+    const botao = el("button", {
+      classe: "filtro",
+      type: "button",
+      texto: opcao.nome,
+      "aria-pressed": String(estado.filtro === opcao.valor)
+    });
+    botao.addEventListener("click", () => {
+      estado.filtro = opcao.valor;
+      desenharInicio();
+    });
+    node.appendChild(botao);
+  }
+}
+
+function desenharContinuar() {
+  const trilha = $("trilha-continuar");
+  limpar(trilha);
+
+  const vistos = Object.values(estado.progresso)
+    .filter((p) => p && p.playlist)
+    .sort((a, b) => b.em - a.em)
+    .slice(0, 12);
+
+  $("faixa-continuar").hidden = vistos.length === 0;
+
+  for (const visto of vistos) {
+    const cartao = el("button", { classe: "cartao", type: "button" }, [
+      el("div", { classe: "cartao-capa" }, [
+        el("img", { src: visto.capa || "assets/icon-512.png", alt: "", loading: "lazy" }),
+        el("span", { classe: "cartao-selo", texto: `Ep. ${visto.indice + 1}` })
+      ]),
+      el("span", { classe: "cartao-titulo", texto: visto.serie || visto.titulo }),
+      el("span", { classe: "cartao-canal", texto: visto.titulo || "" })
+    ]);
+    cartao.addEventListener("click", () => {
+      location.hash = `#/ver/${visto.playlist}/${visto.indice}`;
+    });
+    trilha.appendChild(cartao);
+  }
+}
+
+function desenharInicio() {
+  desenharFiltros();
+  desenharContinuar();
+
+  const grade = $("grade");
+  limpar(grade);
+
+  const lista = seriesNaTela();
+  $("titulo-grade").textContent = estado.busca ? `Resultados (${lista.length})` : "Novelas";
+
+  for (const serie of lista) grade.appendChild(cartaoDeSerie(serie));
+
+  if (!lista.length) {
+    mostrarAviso(
+      "aviso-inicio",
+      estado.busca
+        ? "Nenhuma novela com esse nome nos seus canais."
+        : "Nenhuma novela ainda. Abra o menu e adicione um canal."
+    );
+  }
+}
+
+function desenharSerie() {
+  const atual = estado.serieAtual;
+  if (!atual) return;
+  const { serie, episodios } = atual;
+
+  $("serie-fundo").src = serie.capa || "";
+  $("serie-cartaz").src = serie.capa || "assets/icon-512.png";
+  $("serie-cartaz").alt = serie.titulo;
+  $("serie-titulo").textContent = serie.titulo;
+
+  const total = serie.episodios || episodios.length;
+  $("serie-meta").textContent = [serie.canal, total ? `${total} episódios` : ""].filter(Boolean).join(" · ");
+
+  const descricao = $("serie-descricao");
+  descricao.textContent = serie.descricao || "";
+  descricao.removeAttribute("data-aberta");
+
+  const favorito = estado.favoritos.includes(serie.playlist);
+  const botaoFav = $("botao-favorito");
+  botaoFav.textContent = favorito ? "Favoritada" : "Favoritar";
+  botaoFav.setAttribute("aria-pressed", String(favorito));
+
+  const visto = estado.progresso[serie.playlist];
+  $("botao-assistir").textContent = visto ? `Continuar do ep. ${visto.indice + 1}` : "Assistir";
+
+  const lista = $("episodios");
+  limpar(lista);
+
+  episodios.forEach((ep, indice) => {
+    const botao = el("button", { classe: "episodio", type: "button" }, [
+      el("div", { classe: "episodio-capa" }, [
+        el("img", { src: ep.capa || "", alt: "", loading: "lazy" }),
+        ep.segundos ? el("span", { classe: "episodio-duracao", texto: duracao(ep.segundos) }) : null
+      ]),
+      el("div", { classe: "episodio-texto" }, [
+        el("span", { classe: "episodio-numero", texto: `Episódio ${indice + 1}` }),
+        el("span", { classe: "episodio-titulo", texto: ep.titulo })
+      ])
+    ]);
+    if (visto && visto.indice === indice) botao.setAttribute("aria-current", "true");
+    botao.addEventListener("click", () => {
+      location.hash = `#/ver/${serie.playlist}/${indice}`;
+    });
+    lista.appendChild(el("li", null, botao));
+  });
+
+  $("botao-mais-episodios").hidden = !atual.proxima;
+}
+
+function desenharCanais() {
+  const lista = $("lista-canais");
+  limpar(lista);
+
+  if (!estado.canais.length) {
+    lista.appendChild(el("li", { classe: "aviso", texto: "Nenhum canal ainda." }));
+  }
+
+  for (const canal of estado.canais) {
+    const chaveDoItem = canal.id || canal.playlist;
+    const tirar = el("button", { classe: "canal-tirar", type: "button", texto: "Tirar" });
+    tirar.addEventListener("click", () => {
+      tirarCanal(chaveDoItem);
+      desenharCanais();
+    });
+
+    lista.appendChild(
+      el("li", null, [
+        el("div", { classe: "canal-linha" }, [
+          el("img", { src: canal.foto || "assets/icon-192.png", alt: "" }),
+          el("div", null, [
+            el("strong", { texto: canal.nome }),
+            el("small", { texto: canal.tipo === "playlist" ? "Playlist avulsa" : "Canal" })
+          ]),
+          tirar
+        ])
+      ])
+    );
+  }
+
+  $("campo-chave-ajuste").value = estado.chave;
+}
+
+/* ------------------------------------------------------------------ player */
+
+let apiDoPlayer = null;
+
+/** Carrega a IFrame Player API uma vez só. */
+function carregarApiDoPlayer() {
+  if (apiDoPlayer) return apiDoPlayer;
+  apiDoPlayer = new Promise((pronto) => {
+    if (window.YT && window.YT.Player) {
+      pronto(window.YT);
+      return;
+    }
+    window.onYouTubeIframeAPIReady = () => pronto(window.YT);
+    const script = document.createElement("script");
+    script.src = "https://www.youtube.com/iframe_api";
+    document.head.appendChild(script);
+  });
+  return apiDoPlayer;
+}
+
+async function tocar(playlistId, indice) {
+  const atual = estado.serieAtual;
+  if (!atual || atual.serie.playlist !== playlistId) return;
+
+  const ep = atual.episodios[indice];
+  if (!ep) return;
+
+  estado.tocando = { playlist: playlistId, indice };
+
+  $("player-titulo").textContent = ep.titulo;
+  $("player-serie").textContent = `${atual.serie.titulo} · Ep. ${indice + 1}`;
+  $("player-contador").textContent = `${indice + 1} de ${atual.episodios.length}`;
+  $("botao-anterior").disabled = indice === 0;
+  $("botao-proximo").disabled = indice >= atual.episodios.length - 1;
+
+  estado.progresso[playlistId] = {
+    playlist: playlistId,
+    serie: atual.serie.titulo,
+    titulo: ep.titulo,
+    capa: atual.serie.capa || ep.capa,
+    indice,
+    total: atual.episodios.length,
+    video: ep.video,
+    em: Date.now()
+  };
+  gravar(GUARDA.progresso, estado.progresso);
+
+  const YT = await carregarApiDoPlayer();
+
+  if (estado.player && estado.player.loadVideoById) {
+    estado.player.loadVideoById(ep.video);
+    return;
+  }
+
+  estado.player = new YT.Player("player-alvo", {
+    videoId: ep.video,
+    playerVars: {
+      autoplay: 1,
+      playsinline: 1,
+      rel: 0,
+      modestbranding: 1,
+      origin: location.origin
+    },
+    events: {
+      onStateChange: (evento) => {
+        // Acabou o episódio: já emenda no próximo, como nos apps de novelinha.
+        if (evento.data === YT.PlayerState.ENDED) irPara(1);
+      },
+      onError: () => {
+        mostrarAviso("aviso-serie", "Esse episódio não pode ser tocado fora do YouTube.", "erro");
+      }
+    }
+  });
+}
+
+function irPara(passo) {
+  if (!estado.tocando) return;
+  const proximo = estado.tocando.indice + passo;
+  const atual = estado.serieAtual;
+  if (!atual || proximo < 0 || proximo >= atual.episodios.length) return;
+  location.hash = `#/ver/${estado.tocando.playlist}/${proximo}`;
+}
+
+function pararPlayer() {
+  if (estado.player && estado.player.stopVideo) {
+    try {
+      estado.player.stopVideo();
+    } catch (e) {
+      /* o player já pode ter ido embora */
+    }
+  }
+}
+
+/* ------------------------------------------------------------------- rotas */
+
+function mostrarTela(nome) {
+  const telas = {
+    "boas-vindas": "tela-boas-vindas",
+    inicio: "tela-inicio",
+    serie: "tela-serie",
+    player: "tela-player",
+    canais: "tela-canais"
+  };
+  for (const [chave, id] of Object.entries(telas)) $(id).hidden = chave !== nome;
+  document.body.dataset.tela = nome;
+  $("botao-voltar").hidden = nome === "inicio" || nome === "boas-vindas";
+  if (nome !== "player") pararPlayer();
+  if (nome !== "player") window.scrollTo(0, 0);
+}
+
+/** Garante que os episódios daquela novela estão na mão. */
+async function abrirSerie(playlistId) {
+  if (estado.serieAtual && estado.serieAtual.serie.playlist === playlistId) return;
+
+  let serie = estado.series.find((s) => s.playlist === playlistId);
+  if (!serie) {
+    const resposta = await api({ acao: "playlist", id: playlistId });
+    serie = resposta.serie;
+  }
+
+  const resposta = await api({ acao: "episodios", playlist: playlistId });
+  estado.serieAtual = { serie, episodios: resposta.episodios, proxima: resposta.proxima };
+}
+
+async function aplicarRota() {
+  const partes = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
+  mostrarAviso("aviso-serie", "");
+
+  if (!estado.canais.length) {
+    mostrarTela("boas-vindas");
+    return;
+  }
+
+  try {
+    if (partes[0] === "canais") {
+      desenharCanais();
+      mostrarTela("canais");
+      return;
+    }
+
+    if (partes[0] === "serie" && partes[1]) {
+      await abrirSerie(partes[1]);
+      desenharSerie();
+      mostrarTela("serie");
+      return;
+    }
+
+    if (partes[0] === "ver" && partes[1]) {
+      await abrirSerie(partes[1]);
+      desenharSerie();
+      mostrarTela("player");
+      await tocar(partes[1], Number(partes[2] || 0));
+      return;
+    }
+
+    if (!estado.series.length) await carregarSeries(false);
+    desenharInicio();
+    mostrarTela("inicio");
+  } catch (err) {
+    mostrarTela(partes.length ? "serie" : "inicio");
+    mostrarAviso(partes.length ? "aviso-serie" : "aviso-inicio", err.message, "erro");
+  }
+}
+
+/* ------------------------------------------------------------------ ligação */
+
+function ligarEventos() {
+  $("botao-voltar").addEventListener("click", () => {
+    if (history.length > 1) history.back();
+    else location.hash = "#/";
+  });
+
+  $("marca").addEventListener("click", () => {
+    location.hash = "#/";
+  });
+
+  $("botao-canais").addEventListener("click", () => {
+    location.hash = "#/canais";
+  });
+
+  let relogioDaBusca = null;
+  $("campo-busca").addEventListener("input", (evento) => {
+    estado.busca = evento.target.value;
+    clearTimeout(relogioDaBusca);
+    relogioDaBusca = setTimeout(() => {
+      if (document.body.dataset.tela !== "inicio") location.hash = "#/";
+      else desenharInicio();
+    }, 180);
+  });
+
+  // Primeira vez
+  $("botao-comecar").addEventListener("click", async () => {
+    const chave = $("campo-chave").value.trim();
+    const ref = $("campo-canal").value.trim();
+    if (!ref) {
+      mostrarAviso("aviso-boas-vindas", "Cole o endereço de um canal ou de uma playlist.", "erro");
+      return;
+    }
+    if (chave) {
+      estado.chave = chave;
+      gravar(GUARDA.chave, chave);
+    }
+    mostrarAviso("aviso-boas-vindas", "Procurando...");
+    try {
+      await adicionarCanal(ref);
+      await carregarSeries(true);
+      mostrarAviso("aviso-boas-vindas", "");
+      location.hash = "#/";
+      aplicarRota();
+    } catch (err) {
+      mostrarAviso("aviso-boas-vindas", err.message, "erro");
+    }
+  });
+
+  // Novela
+  $("botao-assistir").addEventListener("click", () => {
+    const atual = estado.serieAtual;
+    if (!atual) return;
+    const visto = estado.progresso[atual.serie.playlist];
+    location.hash = `#/ver/${atual.serie.playlist}/${visto ? visto.indice : 0}`;
+  });
+
+  $("botao-favorito").addEventListener("click", () => {
+    const atual = estado.serieAtual;
+    if (!atual) return;
+    const id = atual.serie.playlist;
+    estado.favoritos = estado.favoritos.includes(id)
+      ? estado.favoritos.filter((x) => x !== id)
+      : estado.favoritos.concat(id);
+    gravar(GUARDA.favoritos, estado.favoritos);
+    desenharSerie();
+  });
+
+  $("serie-descricao").addEventListener("click", (evento) => {
+    const node = evento.currentTarget;
+    if (node.dataset.aberta === "sim") node.removeAttribute("data-aberta");
+    else node.dataset.aberta = "sim";
+  });
+
+  $("botao-mais-episodios").addEventListener("click", async () => {
+    const atual = estado.serieAtual;
+    if (!atual || !atual.proxima) return;
+    try {
+      const resposta = await api({ acao: "episodios", playlist: atual.serie.playlist, pagina: atual.proxima });
+      atual.episodios = atual.episodios.concat(resposta.episodios);
+      atual.proxima = resposta.proxima;
+      desenharSerie();
+    } catch (err) {
+      mostrarAviso("aviso-serie", err.message, "erro");
+    }
+  });
+
+  // Player
+  $("botao-fechar-player").addEventListener("click", () => {
+    const atual = estado.serieAtual;
+    location.hash = atual ? `#/serie/${atual.serie.playlist}` : "#/";
+  });
+  $("botao-anterior").addEventListener("click", () => irPara(-1));
+  $("botao-proximo").addEventListener("click", () => irPara(1));
+
+  // Canais
+  $("botao-adicionar").addEventListener("click", async () => {
+    const ref = $("campo-novo-canal").value.trim();
+    if (!ref) return;
+    mostrarAviso("aviso-canais", "Procurando...");
+    try {
+      await adicionarCanal(ref);
+      $("campo-novo-canal").value = "";
+      estado.series = [];
+      desenharCanais();
+      mostrarAviso("aviso-canais", "Pronto. Volte para a banca para ver as novelas.");
+    } catch (err) {
+      mostrarAviso("aviso-canais", err.message, "erro");
+    }
+  });
+
+  $("botao-salvar-chave").addEventListener("click", () => {
+    estado.chave = $("campo-chave-ajuste").value.trim();
+    gravar(GUARDA.chave, estado.chave);
+    localStorage.removeItem(GUARDA.series);
+    estado.series = [];
+    mostrarAviso("aviso-canais", "Chave salva neste aparelho.");
+  });
+
+  window.addEventListener("hashchange", aplicarRota);
+
+  document.addEventListener("keydown", (evento) => {
+    if (document.body.dataset.tela !== "player") return;
+    if (evento.key === "Escape") $("botao-fechar-player").click();
+    if (evento.key === "ArrowRight") irPara(1);
+    if (evento.key === "ArrowLeft") irPara(-1);
+  });
+}
+
+function registrarServiceWorker() {
+  if (!("serviceWorker" in navigator)) return;
+  if (location.protocol !== "https:" && location.hostname !== "localhost") return;
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+
+carregarEstado();
+ligarEventos();
+aplicarRota();
+registrarServiceWorker();

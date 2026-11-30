@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0b10" />
+    <title>Drama — novelinhas em episódios</title>
+    <meta
+      name="description"
+      content="Suas novelinhas de drama em episódios curtos, com capas em grade e play direto."
+    />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="assets/icon-32.png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="assets/icon-180.png" />
+    <link rel="stylesheet" href="assets/style.css" />
+  </head>
+  <body data-tela="carregando">
+    <!-- Barra de cima: só aparece fora do player. -->
+    <header class="topo" id="topo">
+      <button class="topo-voltar" id="botao-voltar" type="button" hidden aria-label="Voltar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+      </button>
+      <h1 class="marca" id="marca">Drama</h1>
+      <div class="busca">
+        <svg class="busca-lupa" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <path d="M16.5 16.5L21 21" />
+        </svg>
+        <input id="campo-busca" type="search" placeholder="Buscar novela" autocomplete="off" />
+      </div>
+      <button class="topo-acao" id="botao-canais" type="button" aria-label="Canais e ajustes">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="5" r="1.6" />
+          <circle cx="12" cy="12" r="1.6" />
+          <circle cx="12" cy="19" r="1.6" />
+        </svg>
+      </button>
+    </header>
+
+    <main id="palco">
+      <!-- 1. Primeira vez: chave da API e primeiro canal -->
+      <section class="tela tela-inicio-vazia" id="tela-boas-vindas" hidden>
+        <div class="vazio">
+          <h2>Monte a sua banca de novelinhas</h2>
+          <p class="vazio-texto">
+            O app mostra as capas e toca os episódios direto do YouTube, no player oficial. Nada é
+            baixado nem rehospedado aqui: quem publica continua com as visualizações.
+          </p>
+
+          <ol class="passos">
+            <li>
+              <strong>Chave da API</strong>
+              <span>
+                Crie uma em
+                <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener"
+                  >console.cloud.google.com</a
+                >
+                e ative a <em>YouTube Data API v3</em>. É de graça.
+              </span>
+              <input id="campo-chave" type="password" placeholder="AIza..." autocomplete="off" spellcheck="false" />
+            </li>
+            <li>
+              <strong>Um canal de drama</strong>
+              <span>Cole o endereço do canal no YouTube, o @arroba dele, ou o link de uma playlist.</span>
+              <input id="campo-canal" type="text" placeholder="@NomeDoCanal" autocomplete="off" spellcheck="false" />
+            </li>
+          </ol>
+
+          <button class="botao-forte" id="botao-comecar" type="button">Começar</button>
+          <p class="aviso" id="aviso-boas-vindas" role="status"></p>
+        </div>
+      </section>
+
+      <!-- 2. A banca: capas em grade -->
+      <section class="tela" id="tela-inicio" hidden>
+        <nav class="filtros" id="filtros" aria-label="Canais"></nav>
+
+        <div class="faixa" id="faixa-continuar" hidden>
+          <h2 class="faixa-titulo">Continuar assistindo</h2>
+          <div class="trilha" id="trilha-continuar"></div>
+        </div>
+
+        <h2 class="faixa-titulo" id="titulo-grade">Novelas</h2>
+        <div class="grade" id="grade"></div>
+        <p class="aviso" id="aviso-inicio" role="status"></p>
+        <button class="botao-fraco" id="botao-mais-series" type="button" hidden>Carregar mais</button>
+      </section>
+
+      <!-- 3. A novela e seus episódios -->
+      <section class="tela" id="tela-serie" hidden>
+        <div class="capa-serie">
+          <img class="capa-serie-fundo" id="serie-fundo" alt="" aria-hidden="true" />
+          <div class="capa-serie-info">
+            <img class="capa-serie-cartaz" id="serie-cartaz" alt="" />
+            <div>
+              <h2 id="serie-titulo"></h2>
+              <p class="serie-meta" id="serie-meta"></p>
+              <div class="serie-botoes">
+                <button class="botao-forte" id="botao-assistir" type="button">Assistir</button>
+                <button class="botao-fraco" id="botao-favorito" type="button">Favoritar</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="serie-descricao" id="serie-descricao"></p>
+        <h3 class="faixa-titulo">Episódios</h3>
+        <ol class="episodios" id="episodios"></ol>
+        <p class="aviso" id="aviso-serie" role="status"></p>
+        <button class="botao-fraco" id="botao-mais-episodios" type="button" hidden>Carregar mais episódios</button>
+      </section>
+
+      <!-- 4. O player, em tela cheia -->
+      <section class="tela tela-player" id="tela-player" hidden>
+        <div class="player-moldura">
+          <div id="player-alvo"></div>
+        </div>
+        <div class="player-barra">
+          <button class="player-sair" id="botao-fechar-player" type="button" aria-label="Fechar">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+          <div class="player-texto">
+            <strong id="player-titulo"></strong>
+            <span id="player-serie"></span>
+          </div>
+        </div>
+        <div class="player-navegacao">
+          <button class="botao-fraco" id="botao-anterior" type="button">Anterior</button>
+          <span class="player-contador" id="player-contador"></span>
+          <button class="botao-fraco" id="botao-proximo" type="button">Próximo</button>
+        </div>
+      </section>
+
+      <!-- 5. Canais e chave -->
+      <section class="tela" id="tela-canais" hidden>
+        <h2 class="faixa-titulo">Seus canais</h2>
+        <ul class="lista-canais" id="lista-canais"></ul>
+
+        <h3 class="faixa-titulo">Adicionar</h3>
+        <div class="linha-adicionar">
+          <input id="campo-novo-canal" type="text" placeholder="@canal, link do canal ou da playlist" autocomplete="off" />
+          <button class="botao-forte" id="botao-adicionar" type="button">Adicionar</button>
+        </div>
+        <p class="aviso" id="aviso-canais" role="status"></p>
+
+        <h3 class="faixa-titulo">Chave da API</h3>
+        <div class="linha-adicionar">
+          <input id="campo-chave-ajuste" type="password" placeholder="AIza..." autocomplete="off" spellcheck="false" />
+          <button class="botao-fraco" id="botao-salvar-chave" type="button">Salvar</button>
+        </div>
+        <p class="nota">
+          Em produção, deixe a chave na variável de ambiente <code>YOUTUBE_API_KEY</code> da Vercel: aí
+          ela não passa pelo navegador de ninguém.
+        </p>
+      </section>
+    </main>
+
+    <div class="carregando" id="carregando" hidden><span></span></div>
+
+    <script src="assets/app.js"></script>
+  </body>
+</html>
