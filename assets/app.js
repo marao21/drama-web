@@ -21,6 +21,61 @@ const GUARDA = {
 
 const CACHE_SERIES_MS = 60 * 60 * 1000;
 
+/**
+ * As categorias saem do próprio nome da novela: o YouTube não diz o gênero de
+ * uma playlist, então a pista que existe é o título. Não é perfeito, mas é o
+ * que deixa a banca navegável sem pedir nada à pessoa.
+ */
+const CATEGORIAS = [
+  {
+    nome: "Romance",
+    palavras: ["romance", "amor", "paixao", "apaixon", "casament", "casada", "noiv", "esposa", "marido", "beijo", "coracao", "namor"]
+  },
+  {
+    nome: "Fantasia",
+    palavras: ["dragao", "magia", "bruxa", "feiticeir", "lobo", "vampir", "reino", "rei ", "rainha", "principe", "princesa", "imortal", "renasc", "reencarn", "alfa", "fada", "deus", "sereia"]
+  },
+  {
+    nome: "Vingança",
+    palavras: ["vingan", "volta", "traicao", "traid", "humilh", "despreza", "ex-marido", "ex marido", "arrepend", "troco"]
+  },
+  {
+    nome: "Riqueza",
+    palavras: ["bilionari", "milionari", "ricos", "herdeir", "ceo", "chefe", "presidente", "magnata", "fortuna", "disfarc", "mendigo", "pobre"]
+  },
+  {
+    nome: "Suspense",
+    palavras: ["suspense", "misterio", "crime", "detetive", "obsess", "perigo", "sombra", "assassin", "mafia", "vilao", "segredo"]
+  },
+  {
+    nome: "Família",
+    palavras: ["familia", "mae", "pai ", "filho", "filha", "gemeos", "bebe", "gravid", "adot", "irma", "irmao", "vovo"]
+  }
+];
+
+/** Tira acento e caixa, para a comparação não depender de como foi escrito. */
+function simples(texto) {
+  return String(texto || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "");
+}
+
+/** Em que prateleiras essa novela entra (pode ser mais de uma, ou nenhuma). */
+function categoriasDa(serie) {
+  const texto = simples(`${serie.titulo} ${serie.descricao || ""}`);
+  return CATEGORIAS.filter((cat) => cat.palavras.some((p) => texto.includes(p))).map((c) => c.nome);
+}
+
+/** A tarja do canto do cartaz, quando o título deixa claro o que é. */
+function marcaDa(serie) {
+  const texto = simples(serie.titulo);
+  if (texto.includes("dublad")) return { texto: "DUBLADO", cor: "rosa" };
+  if (texto.includes("complet")) return { texto: "COMPLETO", cor: "ouro" };
+  if (texto.includes("legendad")) return { texto: "LEGENDADO", cor: "rosa" };
+  return null;
+}
+
 const estado = {
   chave: "",
   canais: [],
@@ -233,22 +288,60 @@ async function carregarSeries(forcar) {
 }
 
 function seriesNaTela() {
-  const busca = estado.busca.trim().toLowerCase();
+  const busca = simples(estado.busca.trim());
+  const filtro = estado.filtro;
+
   return estado.series.filter((serie) => {
-    if (estado.filtro === "favoritos" && !estado.favoritos.includes(serie.playlist)) return false;
-    if (estado.filtro !== "todos" && estado.filtro !== "favoritos" && serie.canalId !== estado.filtro) return false;
-    if (busca && !`${serie.titulo} ${serie.canal}`.toLowerCase().includes(busca)) return false;
+    if (filtro === "favoritos" && !estado.favoritos.includes(serie.playlist)) return false;
+    if (filtro.startsWith("cat:") && !categoriasDa(serie).includes(filtro.slice(4))) return false;
+    if (filtro.startsWith("canal:") && serie.canalId !== filtro.slice(6)) return false;
+    if (busca && !simples(`${serie.titulo} ${serie.canal}`).includes(busca)) return false;
     return true;
   });
 }
 
 /* ------------------------------------------------------------------ desenho */
 
+/** O triângulo do play, desenhado à mão para não depender de fonte de ícone. */
+function iconePlay() {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  const caminho = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  caminho.setAttribute("d", "M8 5l11 7-11 7z");
+  svg.appendChild(caminho);
+  return svg;
+}
+
 function cartaoDeSerie(serie) {
   const visto = estado.progresso[serie.playlist];
+  const marca = marcaDa(serie);
+
+  const play = el("span", {
+    classe: "cartao-play",
+    role: "button",
+    tabindex: "0",
+    "aria-label": `Tocar ${serie.titulo}`
+  });
+  play.appendChild(iconePlay());
+
+  // Tocar direto do cartaz: pula a tela da novela e já abre o player.
+  const tocarDaqui = (evento) => {
+    evento.stopPropagation();
+    location.hash = `#/ver/${serie.playlist}/${visto ? visto.indice : 0}`;
+  };
+  play.addEventListener("click", tocarDaqui);
+  play.addEventListener("keydown", (evento) => {
+    if (evento.key === "Enter" || evento.key === " ") tocarDaqui(evento);
+  });
+
   const capa = el("div", { classe: "cartao-capa" }, [
     el("img", { src: serie.capa || "assets/icon-512.png", alt: "", loading: "lazy" }),
-    serie.episodios ? el("span", { classe: "cartao-selo", texto: `${serie.episodios} ep.` }) : null,
+    el("span", { classe: "cartao-brilho" }),
+    marca ? el("span", { classe: "cartao-marca", texto: marca.texto, "data-cor": marca.cor }) : null,
+    serie.episodios ? el("span", { classe: "cartao-eps", texto: `${serie.episodios} ep.` }) : null,
+    el("span", { classe: "cartao-nome", texto: serie.titulo }),
+    play,
     visto && visto.total
       ? el("i", {
           classe: "cartao-progresso",
@@ -257,9 +350,8 @@ function cartaoDeSerie(serie) {
       : null
   ]);
 
-  const cartao = el("button", { classe: "cartao", type: "button" }, [
+  const cartao = el("button", { classe: "cartao", type: "button", "aria-label": serie.titulo }, [
     capa,
-    el("span", { classe: "cartao-titulo", texto: serie.titulo }),
     el("span", { classe: "cartao-canal", texto: serie.canal || "" })
   ]);
   cartao.addEventListener("click", () => {
@@ -274,10 +366,22 @@ function desenharFiltros() {
 
   const opcoes = [{ valor: "todos", nome: "Todos" }];
   if (estado.favoritos.length) opcoes.push({ valor: "favoritos", nome: "Favoritos" });
-  for (const canal of estado.canais) {
-    if (canal.tipo === "canal") opcoes.push({ valor: canal.id, nome: canal.nome });
+
+  // Só entram as prateleiras que têm novela dentro: categoria vazia é ruído.
+  const quantas = new Map();
+  for (const serie of estado.series) {
+    for (const nome of categoriasDa(serie)) quantas.set(nome, (quantas.get(nome) || 0) + 1);
+  }
+  for (const cat of CATEGORIAS) {
+    if (quantas.get(cat.nome)) opcoes.push({ valor: `cat:${cat.nome}`, nome: cat.nome });
   }
 
+  const canais = estado.canais.filter((c) => c.tipo === "canal");
+  if (canais.length > 1) {
+    for (const canal of canais) opcoes.push({ valor: `canal:${canal.id}`, nome: canal.nome });
+  }
+
+  $("titulo-filtros").hidden = opcoes.length < 2;
   if (opcoes.length < 2) return;
 
   for (const opcao of opcoes) {
@@ -310,9 +414,16 @@ function desenharContinuar() {
     const cartao = el("button", { classe: "cartao", type: "button" }, [
       el("div", { classe: "cartao-capa" }, [
         el("img", { src: visto.capa || "assets/icon-512.png", alt: "", loading: "lazy" }),
-        el("span", { classe: "cartao-selo", texto: `Ep. ${visto.indice + 1}` })
+        el("span", { classe: "cartao-brilho" }),
+        el("span", { classe: "cartao-eps", texto: `Ep. ${visto.indice + 1}` }),
+        el("span", { classe: "cartao-nome", texto: visto.serie || visto.titulo }),
+        visto.total
+          ? el("i", {
+              classe: "cartao-progresso",
+              style: `width:${Math.min(100, Math.round(((visto.indice + 1) / visto.total) * 100))}%`
+            })
+          : null
       ]),
-      el("span", { classe: "cartao-titulo", texto: visto.serie || visto.titulo }),
       el("span", { classe: "cartao-canal", texto: visto.titulo || "" })
     ]);
     cartao.addEventListener("click", () => {
