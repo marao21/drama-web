@@ -5,3 +5,14 @@ node_modules/
 .DS_Store
 Thumbs.db
 *.log
+
+# Android: o que o Gradle e o Capacitor geram sozinhos
+android/.gradle/
+android/build/
+android/app/build/
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/local.properties
+android/.idea/
+*.apk
+*.keystore

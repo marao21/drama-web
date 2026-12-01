@@ -4,7 +4,9 @@
   "private": true,
   "description": "App de novelinhas de drama em episodios: capas em grade e play no player oficial do YouTube.",
   "scripts": {
-    "dev": "node dev-server.js"
+    "dev": "node dev-server.js",
+    "apontar": "node apontar.js",
+    "apk": "cd android && gradlew.bat assembleDebug"
   },
   "engines": {
     "node": ">=20"

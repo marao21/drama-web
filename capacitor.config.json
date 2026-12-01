@@ -1,0 +1,13 @@
+{
+  "appId": "com.movdrama.app",
+  "appName": "MovDrama",
+  "webDir": "app-casca",
+  "android": {
+    "allowMixedContent": true
+  },
+  "server": {
+    "url": "http://192.168.1.15:3100",
+    "androidScheme": "https",
+    "cleartext": true
+  }
+}
