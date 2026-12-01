@@ -60,6 +60,30 @@ const CANAIS = [
     uploads: "UUwpFJrSmsmqBvxV8VRsAOTw",
     foto:
       "https://yt3.ggpht.com/13LOoazOTHtVxW7dk1V30FsXteXs7N4wIWYsAiUF5cwPeQo8RIF1HctKHR5Wbuzbf8orYsfxeA=s800-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    tipo: "canal",
+    id: "UC20f3DdBMPOWfjB5aPCaeZw",
+    nome: "Cine Cola Curto",
+    uploads: "UU20f3DdBMPOWfjB5aPCaeZw",
+    foto:
+      "https://yt3.ggpht.com/KYUIxyQg60JXwEjBdtMRCg097zcbK36BO-mxnmJpT4x_Rga2NfOvLj94wS-APmyhZJSsn5ylR2g=s800-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    tipo: "canal",
+    id: "UCr_XswSO_AiUKEgT4FGXATQ",
+    nome: "Flor da Vida",
+    uploads: "UUr_XswSO_AiUKEgT4FGXATQ",
+    foto:
+      "https://yt3.ggpht.com/ncJ5qL4-2XFklgS556-ve2OIQ6xGjBfYUmfTiB-AMOCBjHNEpGGw00iw8fBvweqdVp1KAQBe8g=s800-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    tipo: "canal",
+    id: "UCzet8rYNRU2Z2W3NGInAyig",
+    nome: "Eco das Histórias",
+    uploads: "UUzet8rYNRU2Z2W3NGInAyig",
+    foto:
+      "https://yt3.ggpht.com/lYhZG7oHRjKcHsVw6pVVLiR7vBT8xSyu9eWntwuZiGqg5ZX3qjDfCO1zLhUYG0b0As8OFi8906I=s800-c-k-c0x00ffffff-no-rj"
   }
 ];
 
