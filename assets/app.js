@@ -1383,6 +1383,8 @@ function irPara(passo) {
 const EP_POR_PAGINA = 30;
 // Abaixo disso o dedo só escorregou; acima, foi um gesto de trocar de cena.
 const ARRASTO_DE_EPISODIO = 60;
+// Quanto tempo o dedo fica parado antes de a pausa valer.
+const SEGURAR_PARA_PAUSAR_MS = 400;
 
 /** A faixa do rodapé: em que capítulo está e de quantos. */
 function desenharBarraDeEpisodios() {
@@ -1461,10 +1463,32 @@ function desenharFolhaDeEpisodios() {
  */
 function ligarArrastoDeEpisodio(area) {
   let partiuDe = null;
+
   area.addEventListener("pointerdown", (evento) => {
     partiuDe = { y: evento.clientY, x: evento.clientX, em: Date.now() };
+    // Segurar pausa. O toque rápido não pausa de propósito: o player do
+    // YouTube se identifica quando o vídeo para — foto do canal, logo,
+    // compartilhar — e isso não pode ser coberto, sob pena de a chave da API
+    // ser cancelada. Então ninguém cai nessa tela por um esbarrão.
+    clearTimeout(estado.segurando);
+    estado.segurando = setTimeout(() => {
+      partiuDe = null;
+      estado.segurouParaPausar = true;
+      if (estado.player && estado.player.pauseVideo) estado.player.pauseVideo();
+      mostrarControles(true);
+    }, SEGURAR_PARA_PAUSAR_MS);
   });
+
+  area.addEventListener("pointermove", (evento) => {
+    // Dedo andando é arrasto, não é dedo parado: a pausa não pode disparar
+    // no meio de um deslize devagar.
+    if (!partiuDe) return;
+    const andou = Math.abs(evento.clientY - partiuDe.y) + Math.abs(evento.clientX - partiuDe.x);
+    if (andou > ARRASTO_MINIMO) clearTimeout(estado.segurando);
+  });
+
   area.addEventListener("pointerup", (evento) => {
+    clearTimeout(estado.segurando);
     if (!partiuDe) return;
     const subiu = partiuDe.y - evento.clientY;
     const andouDeLado = Math.abs(evento.clientX - partiuDe.x);
@@ -1475,7 +1499,9 @@ function ligarArrastoDeEpisodio(area) {
     estado.arrastouEpisodio = true;
     irPara(subiu > 0 ? 1 : -1);
   });
+
   area.addEventListener("pointercancel", () => {
+    clearTimeout(estado.segurando);
     partiuDe = null;
   });
 }
@@ -1775,9 +1801,18 @@ function ligarEventos() {
       estado.arrastouEpisodio = false;
       return;
     }
-    alternarPlay();
-    // Qualquer toque traz de volta a faixa dos episódios e os tempos: é por
-    // ela que se vê em que capítulo a novela está.
+    // Segurar já pausou; o clique que vem atrás do dedo levantado não pode
+    // despausar logo em seguida.
+    if (estado.segurouParaPausar) {
+      estado.segurouParaPausar = false;
+      return;
+    }
+
+    const p = estado.player;
+    const parado = p && p.getPlayerState && p.getPlayerState() !== 1;
+    // Parado, o toque volta a tocar: é a saída mais rápida da tela do
+    // YouTube. Tocando, o toque só traz a faixa dos episódios e os tempos.
+    if (parado && p.playVideo) p.playVideo();
     mostrarControles();
   });
 
