@@ -136,6 +136,7 @@ const estado = {
   anotador: null, // anota de tempos em tempos onde a novela parou
   sumir: null, // tempo até os controles sumirem sozinhos
   arrastando: false, // a pessoa está puxando a barra: não mexer nela
+  criandoConta: false, // a tela da conta está em "criar" em vez de "entrar"
   pedidos: 0
 };
 
@@ -230,6 +231,89 @@ async function api(params) {
   }
 }
 
+/* ------------------------------------------------------------------- conta */
+
+/**
+ * O que é da pessoa sobe para a conta dela, quando existe uma.
+ *
+ * Sem conta, nada muda: o app continua guardando no aparelho, como sempre
+ * guardou. Com conta, o aparelho continua sendo a cópia rápida e a nuvem
+ * vira a cópia que sobrevive à troca de celular.
+ *
+ * Toda subida é solta de propósito: se a internet cair no meio, a pessoa não
+ * pode ficar presa olhando o vídeo parado. O que estava no aparelho sobe
+ * junto na próxima vez que ela entrar.
+ */
+function subirProgresso(visto) {
+  if (!Conta.temConta() || !visto) return;
+  const eu = Conta.quemEsta();
+  if (!eu || !eu.id) return;
+  Conta.guardarProgresso(eu.id, visto).catch(() => {});
+}
+
+function subirCurtida(video, curtiu) {
+  if (!Conta.temConta()) return;
+  const eu = Conta.quemEsta();
+  if (!eu || !eu.id) return;
+  Conta.guardarCurtida(eu.id, video, curtiu).catch(() => {});
+}
+
+function subirFavorito(playlist, favoritou) {
+  if (!Conta.temConta()) return;
+  const eu = Conta.quemEsta();
+  if (!eu || !eu.id) return;
+  Conta.guardarFavorito(eu.id, playlist, favoritou).catch(() => {});
+}
+
+/**
+ * Junta o que está no aparelho com o que está na conta, e devolve o resultado
+ * para os dois lados.
+ *
+ * Quem assistiu num aparelho e depois entrou noutro não pode perder nenhum
+ * dos dois caminhos. Para cada novela vale o registro mais recente; curtidas
+ * e favoritos se somam, porque tirar uma curtida é raro e perder uma é pior.
+ */
+async function juntarComAConta() {
+  const eu = Conta.quemEsta();
+  if (!eu || !eu.id) return;
+
+  const naNuvem = await Conta.baixarTudo();
+
+  const daqui = Object.values(estado.progresso).filter((v) => v && v.playlist);
+  const juntos = Object.assign({}, naNuvem.progresso);
+  const paraSubir = [];
+
+  for (const visto of daqui) {
+    const deLa = juntos[visto.playlist];
+    if (!deLa || (visto.em || 0) > (deLa.em || 0)) {
+      juntos[visto.playlist] = visto;
+      paraSubir.push(visto);
+    }
+  }
+
+  const curtidas = Object.assign({}, naNuvem.curtidas);
+  for (const video of Object.keys(estado.curtidas)) {
+    if (!curtidas[video]) {
+      curtidas[video] = estado.curtidas[video];
+      subirCurtida(video, true);
+    }
+  }
+
+  const favoritos = Array.from(new Set(naNuvem.favoritos.concat(estado.favoritos)));
+  for (const playlist of estado.favoritos) {
+    if (!naNuvem.favoritos.includes(playlist)) subirFavorito(playlist, true);
+  }
+
+  estado.progresso = juntos;
+  estado.curtidas = curtidas;
+  estado.favoritos = favoritos;
+  gravar(GUARDA.progresso, estado.progresso);
+  gravar(GUARDA.curtidas, estado.curtidas);
+  gravar(GUARDA.favoritos, estado.favoritos);
+
+  for (const visto of paraSubir) subirProgresso(visto);
+}
+
 /* ------------------------------------------------------------------ canais */
 
 /**
@@ -241,7 +325,7 @@ async function api(params) {
 async function carregarCanais() {
   const corpo = await api({ acao: "canais" });
   estado.canais = corpo.canais || [];
-  return estado.canais;
+  return corpo;
 }
 
 /* ------------------------------------------------------------------ novelas */
@@ -690,6 +774,46 @@ function desenharSerie() {
   $("botao-mais-episodios").hidden = !atual.proxima;
 }
 
+/** A tela da conta muda de cara conforme a pessoa esteja dentro ou fora. */
+function desenharConta() {
+  const dentro = Conta.temConta();
+  $("conta-dentro").hidden = !dentro;
+  $("conta-fora").hidden = dentro;
+  mostrarAviso("aviso-conta", "");
+
+  if (!dentro) {
+    pintarModoDaConta();
+    return;
+  }
+
+  const eu = Conta.quemEsta();
+  $("conta-email-dentro").textContent = (eu && eu.email) || "";
+
+  const assistindo = Object.keys(estado.progresso).length;
+  const curtidas = Object.keys(estado.curtidas).length;
+  $("conta-numeros").textContent = [
+    `${assistindo} ${assistindo === 1 ? "novela começada" : "novelas começadas"}`,
+    `${curtidas} ${curtidas === 1 ? "curtida" : "curtidas"}`,
+    `${estado.favoritos.length} ${estado.favoritos.length === 1 ? "favorito" : "favoritos"}`
+  ].join(" · ");
+}
+
+/** Entrar e criar conta usam os mesmos dois campos: só muda o que dizem. */
+function pintarModoDaConta() {
+  const criando = estado.criandoConta;
+  $("conta-titulo").textContent = criando ? "Criar sua conta" : "Entrar na sua conta";
+  $("botao-entrar").textContent = criando ? "Criar conta" : "Entrar";
+  $("conta-pergunta").textContent = criando ? "Já tem conta?" : "Ainda não tem conta?";
+  $("botao-trocar-modo").textContent = criando ? "Entrar" : "Criar uma";
+  $("conta-senha").setAttribute("autocomplete", criando ? "new-password" : "current-password");
+}
+
+/** A bolinha verde no boneco do topo: entrou. */
+function pintarBotaoDaConta() {
+  $("botao-conta").hidden = !Conta.contaOferecida();
+  $("topo-ponto").hidden = !Conta.temConta();
+}
+
 /* ------------------------------------------------------------------ player */
 
 let apiDoPlayer = null;
@@ -747,6 +871,7 @@ function curtir() {
   else estado.curtidas[atual.video] = Date.now();
 
   gravar(GUARDA.curtidas, estado.curtidas);
+  subirCurtida(atual.video, !!estado.curtidas[atual.video]);
   pintarCurtida(true);
   mostrarControles();
 }
@@ -943,6 +1068,7 @@ function anotarPosicao() {
   visto.duracao = Math.floor(t.total);
   visto.em = Date.now();
   gravar(GUARDA.progresso, estado.progresso);
+  subirProgresso(visto);
 }
 
 /** O que o cartaz de "continuar assistindo" anuncia: o que falta, ou o episódio. */
@@ -1034,11 +1160,11 @@ function mostrarTela(nome) {
   const telas = {
     inicio: "tela-inicio",
     serie: "tela-serie",
-    player: "tela-player"
+    player: "tela-player",
+    conta: "tela-conta"
   };
   for (const [chave, id] of Object.entries(telas)) $(id).hidden = chave !== nome;
   document.body.dataset.tela = nome;
-  $("botao-voltar").hidden = nome === "inicio";
   if (nome !== "player") pararPlayer();
   if (nome !== "player") window.scrollTo(0, 0);
 }
@@ -1094,6 +1220,12 @@ async function aplicarRota() {
   mostrarAviso("aviso-serie", "");
 
   try {
+    if (partes[0] === "conta") {
+      desenharConta();
+      mostrarTela("conta");
+      return;
+    }
+
     // Link direto para uma novela precisa do catálogo na mão, senão o título
     // e a capa chegam vazios.
     if (partes.length && !estado.series.length) await carregarSeries(false);
@@ -1125,11 +1257,7 @@ async function aplicarRota() {
 /* ------------------------------------------------------------------ ligação */
 
 function ligarEventos() {
-  $("botao-voltar").addEventListener("click", () => {
-    if (history.length > 1) history.back();
-    else location.hash = "#/";
-  });
-
+  // O nome do app é o caminho de volta: não há botão de voltar.
   $("marca").addEventListener("click", () => {
     location.hash = "#/";
   });
@@ -1160,6 +1288,7 @@ function ligarEventos() {
       ? estado.favoritos.filter((x) => x !== id)
       : estado.favoritos.concat(id);
     gravar(GUARDA.favoritos, estado.favoritos);
+    subirFavorito(id, estado.favoritos.includes(id));
     desenharSerie();
   });
 
@@ -1253,6 +1382,61 @@ function ligarEventos() {
 
   for (const id of ["trilha-continuar", "trilha-top", "filtros"]) trilhaArrastavel($(id));
 
+  // Conta
+  $("botao-conta").addEventListener("click", () => {
+    location.hash = "#/conta";
+  });
+
+  $("botao-trocar-modo").addEventListener("click", () => {
+    estado.criandoConta = !estado.criandoConta;
+    mostrarAviso("aviso-conta", "");
+    pintarModoDaConta();
+  });
+
+  $("conta-form").addEventListener("submit", async (evento) => {
+    evento.preventDefault();
+    const email = $("conta-email").value.trim();
+    const senha = $("conta-senha").value;
+    if (!email || !senha) return;
+
+    const botao = $("botao-entrar");
+    botao.disabled = true;
+    mostrarAviso("aviso-conta", estado.criandoConta ? "Criando..." : "Entrando...");
+
+    try {
+      if (estado.criandoConta) {
+        const { precisaConfirmar } = await Conta.criarConta(email, senha);
+        if (precisaConfirmar) {
+          mostrarAviso("aviso-conta", "Conta criada. Confirme pelo link que chegou no seu e-mail e volte aqui para entrar.");
+          estado.criandoConta = false;
+          pintarModoDaConta();
+          return;
+        }
+      } else {
+        await Conta.entrar(email, senha);
+      }
+
+      // A senha não fica no campo depois de usada.
+      $("conta-senha").value = "";
+      await juntarComAConta();
+      desenharConta();
+      pintarBotaoDaConta();
+      mostrarAviso("aviso-conta", "");
+      location.hash = "#/";
+    } catch (err) {
+      mostrarAviso("aviso-conta", err.message, "erro");
+    } finally {
+      botao.disabled = false;
+    }
+  });
+
+  $("botao-sair").addEventListener("click", async () => {
+    await Conta.sair();
+    pintarBotaoDaConta();
+    desenharConta();
+    location.hash = "#/";
+  });
+
   window.addEventListener("hashchange", aplicarRota);
 
   // Fechar a aba ou trocar de app não pode custar o que já foi assistido:
@@ -1293,7 +1477,19 @@ function registrarServiceWorker() {
   registrarServiceWorker();
 
   try {
-    await carregarCanais();
+    const corpo = await carregarCanais();
+    Conta.ligarConta(corpo.nuvem);
+    pintarBotaoDaConta();
+
+    // Já tinha sessão guardada: a conta volta sozinha, sem pedir senha de novo.
+    if (Conta.temConta()) {
+      try {
+        await juntarComAConta();
+      } catch (e) {
+        /* sem internet para a conta: o aparelho basta por enquanto */
+      }
+      pintarBotaoDaConta();
+    }
   } catch (err) {
     mostrarTela("inicio");
     mostrarAviso("aviso-inicio", "Não consegui falar com o servidor. Tente de novo daqui a pouco.", "erro");

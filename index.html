@@ -17,9 +17,6 @@
   <body data-tela="carregando">
     <!-- Barra de cima: só aparece fora do player. -->
     <header class="topo" id="topo">
-      <button class="topo-voltar" id="botao-voltar" type="button" hidden aria-label="Voltar">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-      </button>
       <h1 class="marca" id="marca">MovDrama</h1>
       <div class="busca">
         <svg class="busca-lupa" viewBox="0 0 24 24" aria-hidden="true">
@@ -28,6 +25,13 @@
         </svg>
         <input id="campo-busca" type="search" placeholder="Buscar novela" autocomplete="off" />
       </div>
+      <button class="topo-acao" id="botao-conta" type="button" aria-label="Sua conta">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="8" r="3.4" />
+          <path d="M4.8 20a7.2 7.2 0 0114.4 0" />
+        </svg>
+        <i class="topo-ponto" id="topo-ponto" hidden></i>
+      </button>
     </header>
 
     <main id="palco">
@@ -155,10 +159,50 @@
         </div>
       </section>
 
+      <!-- 4. A conta: entrar, criar, sair -->
+      <section class="tela tela-conta" id="tela-conta" hidden>
+        <div class="conta-cartao" id="conta-fora">
+          <h2 id="conta-titulo">Entrar na sua conta</h2>
+          <p class="conta-texto">
+            Dá para assistir sem conta. Ela serve para guardar onde cada novela
+            parou, o que você curtiu e os favoritos — e achar tudo igual no
+            celular e no computador.
+          </p>
+
+          <form class="conta-campos" id="conta-form" autocomplete="on">
+            <label for="conta-email">E-mail</label>
+            <input id="conta-email" name="email" type="email" autocomplete="email" required placeholder="voce@exemplo.com" />
+
+            <label for="conta-senha">Senha</label>
+            <input id="conta-senha" name="senha" type="password" autocomplete="current-password" required minlength="6" placeholder="pelo menos 6 letras ou números" />
+
+            <button class="botao-forte" id="botao-entrar" type="submit">Entrar</button>
+          </form>
+
+          <p class="aviso" id="aviso-conta" role="status"></p>
+
+          <p class="conta-troca">
+            <span id="conta-pergunta">Ainda não tem conta?</span>
+            <button class="conta-link" id="botao-trocar-modo" type="button">Criar uma</button>
+          </p>
+        </div>
+
+        <div class="conta-cartao" id="conta-dentro" hidden>
+          <h2>Sua conta</h2>
+          <p class="conta-texto">
+            Entrou como <strong id="conta-email-dentro"></strong>. O que você
+            assistir daqui em diante fica guardado nela.
+          </p>
+          <p class="conta-numeros" id="conta-numeros"></p>
+          <button class="botao-fraco" id="botao-sair" type="button">Sair desta conta</button>
+        </div>
+      </section>
+
     </main>
 
     <div class="carregando" id="carregando" hidden><span></span></div>
 
+    <script src="assets/conta.js"></script>
     <script src="assets/app.js"></script>
   </body>
 </html>

@@ -4,8 +4,8 @@
  * e vídeo são sempre buscados ao vivo.
  */
 
-const CACHE = "drama-casca-v1";
-const CASCA = ["./", "./index.html", "./assets/style.css", "./assets/app.js", "./manifest.webmanifest"];
+const CACHE = "drama-casca-v2";
+const CASCA = ["./", "./index.html", "./assets/style.css", "./assets/conta.js", "./assets/app.js", "./manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

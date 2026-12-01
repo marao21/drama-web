@@ -90,9 +90,12 @@ body[data-tela="boas-vindas"] .topo {
   background-clip: text;
   color: transparent;
   white-space: nowrap;
+  /* O nome é o caminho de volta para a banca, no lugar do botão de voltar. */
+  cursor: pointer;
 }
 
-.topo-voltar {
+.topo-acao {
+  position: relative;
   display: grid;
   place-items: center;
   width: 36px;
@@ -105,8 +108,104 @@ body[data-tela="boas-vindas"] .topo {
   cursor: pointer;
 }
 
-.topo-voltar:hover {
+.topo-acao:hover {
   background: var(--fundo-cartao);
+}
+
+/* Bolinha no canto do boneco: entrou. */
+.topo-ponto {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--fundo);
+  border-radius: 50%;
+  background: #35d07f;
+}
+
+/* ---------- conta ---------- */
+
+.conta-cartao {
+  max-width: 100%;
+  margin: 6vh 0 0;
+  padding: 20px 18px;
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  background: var(--fundo-alto);
+}
+
+.conta-cartao h2 {
+  margin: 0 0 10px;
+  font-size: 1.25rem;
+  letter-spacing: -0.02em;
+}
+
+.conta-texto {
+  margin: 0 0 18px;
+  color: var(--texto-fraco);
+  font-size: 0.88rem;
+  line-height: 1.6;
+}
+
+.conta-texto strong {
+  color: var(--texto);
+}
+
+.conta-campos {
+  display: grid;
+  gap: 6px;
+}
+
+.conta-campos label {
+  font-size: 0.82rem;
+  color: var(--texto-fraco);
+}
+
+.conta-campos input {
+  width: 100%;
+  height: 44px;
+  margin-bottom: 8px;
+  padding: 0 14px;
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  background: var(--fundo-cartao);
+  color: var(--texto);
+  font-size: 0.95rem;
+  outline: none;
+}
+
+.conta-campos input:focus {
+  border-color: var(--acento);
+}
+
+.conta-campos .botao-forte {
+  width: 100%;
+  margin-top: 6px;
+}
+
+.conta-troca {
+  margin: 14px 0 0;
+  color: var(--texto-fraco);
+  font-size: 0.85rem;
+}
+
+.conta-link {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--acento-forte);
+  font-size: 0.85rem;
+  font-weight: 650;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.conta-numeros {
+  margin: 0 0 18px;
+  color: var(--texto-fraco);
+  font-size: 0.84rem;
+  line-height: 1.7;
 }
 
 .busca {
@@ -143,7 +242,121 @@ body[data-tela="boas-vindas"] .topo {
 }
 
 body[data-tela="serie"] .busca,
-body[data-tela="canais"] .busca {
+body[data-tela="canais"] .topo-acao {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--texto);
+  cursor: pointer;
+}
+
+.topo-acao:hover {
+  background: var(--fundo-cartao);
+}
+
+/* Bolinha no canto do boneco: entrou. */
+.topo-ponto {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--fundo);
+  border-radius: 50%;
+  background: #35d07f;
+}
+
+/* ---------- conta ---------- */
+
+.conta-cartao {
+  max-width: 100%;
+  margin: 6vh 0 0;
+  padding: 20px 18px;
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  background: var(--fundo-alto);
+}
+
+.conta-cartao h2 {
+  margin: 0 0 10px;
+  font-size: 1.25rem;
+  letter-spacing: -0.02em;
+}
+
+.conta-texto {
+  margin: 0 0 18px;
+  color: var(--texto-fraco);
+  font-size: 0.88rem;
+  line-height: 1.6;
+}
+
+.conta-texto strong {
+  color: var(--texto);
+}
+
+.conta-campos {
+  display: grid;
+  gap: 6px;
+}
+
+.conta-campos label {
+  font-size: 0.82rem;
+  color: var(--texto-fraco);
+}
+
+.conta-campos input {
+  width: 100%;
+  height: 44px;
+  margin-bottom: 8px;
+  padding: 0 14px;
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  background: var(--fundo-cartao);
+  color: var(--texto);
+  font-size: 0.95rem;
+  outline: none;
+}
+
+.conta-campos input:focus {
+  border-color: var(--acento);
+}
+
+.conta-campos .botao-forte {
+  width: 100%;
+  margin-top: 6px;
+}
+
+.conta-troca {
+  margin: 14px 0 0;
+  color: var(--texto-fraco);
+  font-size: 0.85rem;
+}
+
+.conta-link {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--acento-forte);
+  font-size: 0.85rem;
+  font-weight: 650;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.conta-numeros {
+  margin: 0 0 18px;
+  color: var(--texto-fraco);
+  font-size: 0.84rem;
+  line-height: 1.7;
+}
+
+.busca {
   display: none;
 }
 

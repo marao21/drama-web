@@ -4,7 +4,7 @@
  * A única porta que o app de dramas usa para falar com o YouTube.
  *
  * Ações:
- *   /api/dramas?acao=canais                  -> a banca fixa, sem gastar cota
+ *   /api/dramas?acao=canais                  -> a banca fixa e o endereço da conta
  *   /api/dramas?acao=canal&ref=@algum        -> acha o canal (ou a playlist colada)
  *   /api/dramas?acao=series&canal=UC...      -> as novelas daquele canal
  *   /api/dramas?acao=playlist&id=PL...       -> uma novela avulsa
@@ -13,6 +13,20 @@
 
 const yt = require("./_lib/youtube");
 const { CANAIS } = require("./_lib/canais");
+
+/**
+ * Onde fica a conta de quem assiste.
+ *
+ * A chave publicável do Supabase é feita para ficar exposta no navegador: é
+ * ela que identifica o projeto. Quem protege os dados é a política de acesso
+ * das tabelas, que só deixa cada pessoa ver e mexer nas linhas dela. Sem
+ * estas variáveis o app roda igual, só não oferece conta.
+ */
+function enderecoDaNuvem() {
+  const url = (process.env.SUPABASE_URL || "").trim();
+  const chave = (process.env.SUPABASE_ANON_KEY || "").trim();
+  return url && chave ? { url, chave } : null;
+}
 
 /** Chave do ambiente; em último caso, a que a pessoa guardou no aparelho. */
 function pegarChave(req) {
@@ -25,7 +39,7 @@ module.exports = async function handler(req, res) {
   // A banca é fixa e não custa chave nenhuma: responde antes de tudo.
   if (q.acao === "canais") {
     res.setHeader("Cache-Control", "public, s-maxage=900, stale-while-revalidate=3600");
-    res.status(200).json({ canais: CANAIS });
+    res.status(200).json({ canais: CANAIS, nuvem: enderecoDaNuvem() });
     return;
   }
 

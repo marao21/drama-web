@@ -52,6 +52,7 @@ por 15 minutos (em memória e na CDN) para não gastar à toa.
 index.html              a casca: as três telas do app
 assets/style.css        o visual (fundo escuro, capa em pé, acento rosa)
 assets/app.js           estado, rotas por hash, desenho das telas e player
+assets/conta.js         a conta: entrar, criar, e o que sobe para a nuvem
 api/dramas.js           a única porta do app para o YouTube
 api/_lib/youtube.js     ponte com a API: cache, erros traduzidos, normalização
 api/_lib/canais.js      a banca: os canais que o app mostra
@@ -67,8 +68,31 @@ Google é `api/dramas.js`, no servidor.
 1. **Banca** — capas em grade, filtro por canal, favoritos e "continuar
    assistindo".
 2. **Novela** — cartaz, descrição e a lista de episódios com duração.
-3. **Player** — tela cheia, anterior/próximo, curtida e o próximo episódio
-   entra sozinho quando o atual acaba.
+3. **Player** — tela cheia, anterior/próximo, curtida, volta no ponto onde
+   parou e o próximo episódio entra sozinho quando o atual acaba.
+4. **Conta** — entrar, criar e sair.
+
+## A conta
+
+Assistir não pede conta. A conta guarda o que é da pessoa — onde cada novela
+parou, as curtidas e os favoritos — para ela continuar no celular o que
+começou no computador.
+
+Fica no Supabase, em três tabelas (`progresso`, `curtidas`, `favoritos`).
+Cada linha pertence a um usuário, e a política de acesso só deixa cada um ver
+e mexer no que é seu: a chave publicável sozinha não lê nem escreve nada.
+
+```
+SUPABASE_URL=https://....supabase.co
+SUPABASE_ANON_KEY=sb_publishable_...
+```
+
+Sem essas variáveis o app roda igual, só não oferece conta. A senha nunca é
+guardada nem registrada aqui: vai direto para o Supabase, e o que fica no
+aparelho é a sessão que ele devolve.
+
+Quem assistiu sem conta e depois entra não perde nada: para cada novela vale
+o registro mais recente dos dois lados, e curtidas e favoritos se somam.
 
 ## A banca
 
