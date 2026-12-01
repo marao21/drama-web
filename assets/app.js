@@ -41,6 +41,14 @@ const PERTO_DO_FIM_S = 60;
 // De quanto em quanto tempo o ponto é anotado enquanto a novela corre.
 const ANOTAR_CADA_MS = 5000;
 
+// Episódios: o canal publica a novela inteira num vídeo só, de uma hora e
+// meia ou mais. Aqui ela é servida em capítulos curtos, como nos apps de
+// drama vertical. Nunca exatamente 2 nem 5 minutos: o corte redondo denuncia
+// a máquina, e um capítulo que sempre acaba no mesmo segundo cansa.
+const EP_MIN_S = 125;
+const EP_MAX_S = 295;
+const EP_ALVO_S = 205;
+
 /**
  * As categorias saem do próprio nome da novela: o YouTube não diz o gênero de
  * uma playlist, então a pista que existe é o título. Não é perfeito, mas é o
@@ -504,7 +512,7 @@ function cartaoDeSerie(serie) {
   // Tocar direto do cartaz: pula a tela da novela e já abre o player.
   const tocarDaqui = (evento) => {
     evento.stopPropagation();
-    location.hash = `#/ver/${serie.playlist}/${visto ? visto.indice : 0}`;
+    verNovela(`#/ver/${serie.playlist}/${visto ? visto.indice : 0}`);
   };
   play.addEventListener("click", tocarDaqui);
   play.addEventListener("keydown", (evento) => {
@@ -541,7 +549,8 @@ function cartaoDeSerie(serie) {
   cartao.addEventListener("click", () => {
     // Novela de um vídeo só não tem lista de episódios para mostrar: o toque
     // no cartaz já começa a novela.
-    location.hash = umVideoSo ? `#/ver/${serie.playlist}/0` : `#/serie/${serie.playlist}`;
+    if (umVideoSo) verNovela(`#/ver/${serie.playlist}/0`);
+    else location.hash = `#/serie/${serie.playlist}`;
   });
   return cartao;
 }
@@ -611,7 +620,7 @@ function desenharContinuar() {
       ])
     ]);
     cartao.addEventListener("click", () => {
-      location.hash = `#/ver/${visto.playlist}/${visto.indice}`;
+      verNovela(`#/ver/${visto.playlist}/${visto.indice}`);
     });
     trilha.appendChild(cartao);
   }
@@ -738,9 +747,8 @@ function desenharTop() {
     ]);
 
     cartao.addEventListener("click", () => {
-      location.hash = umVideoSo
-        ? `#/ver/${serie.playlist}/${visto ? visto.indice : 0}`
-        : `#/serie/${serie.playlist}`;
+      if (umVideoSo) verNovela(`#/ver/${serie.playlist}/${visto ? visto.indice : 0}`);
+      else location.hash = `#/serie/${serie.playlist}`;
     });
 
     trilha.appendChild(cartao);
@@ -840,7 +848,7 @@ function desenharSerie() {
     ]);
     if (visto && visto.indice === indice) botao.setAttribute("aria-current", "true");
     botao.addEventListener("click", () => {
-      location.hash = `#/ver/${serie.playlist}/${indice}`;
+      verNovela(`#/ver/${serie.playlist}/${indice}`);
     });
     lista.appendChild(el("li", null, botao));
   });
@@ -966,6 +974,51 @@ function desligarLegenda(p) {
   }
 }
 
+/** O vídeo e o segundo exatos em que o capítulo da vez deve estar. */
+function pontoDoCapituloAtual() {
+  const atual = estado.serieAtual;
+  const tocandoAgora = estado.tocando;
+  if (!atual || !tocandoAgora) return null;
+  const ep = atual.episodios[tocandoAgora.indice];
+  if (!ep) return null;
+  const salvo = estado.progresso[tocandoAgora.playlist];
+  const mesmoPonto = salvo && salvo.video === ep.video && (salvo.indice || 0) === tocandoAgora.indice;
+  const dentro = mesmoPonto && salvo.segundos > RETOMAR_DEPOIS_S ? Math.floor(salvo.segundos) : 0;
+  return { video: ep.video, segundo: (ep.inicio || 0) + dentro };
+}
+
+/**
+ * Leva o player ao ponto pedido pelo caminho mais barato.
+ *
+ * Capítulos do mesmo vídeo são só outro trecho: pular basta. Recarregar
+ * apagaria a imagem e daria o piscar preto a cada troca de episódio.
+ */
+function levarPlayerAoPonto(p, video, segundo) {
+  const mesmoVideo = estado.videoNoAr === video;
+  if (mesmoVideo && p.seekTo) {
+    const longe = !p.getCurrentTime || Math.abs(p.getCurrentTime() - segundo) > 2;
+    if (longe) p.seekTo(segundo, true);
+    if (p.playVideo) p.playVideo();
+    return;
+  }
+  if (!p.loadVideoById) return;
+  p.loadVideoById({ videoId: video, startSeconds: segundo });
+  estado.videoNoAr = video;
+}
+
+/**
+ * O div onde o player nasce some quando o YouTube o troca pelo iframe. Se um
+ * player for destruído, o lugar precisa existir de novo antes do próximo.
+ */
+function garantirAlvoDoPlayer() {
+  if ($("player-alvo")) return;
+  const casa = document.querySelector(".player-moldura");
+  if (!casa) return;
+  const div = document.createElement("div");
+  div.id = "player-alvo";
+  casa.prepend(div);
+}
+
 async function tocar(playlistId, indice) {
   const atual = estado.serieAtual;
   if (!atual || atual.serie.playlist !== playlistId) return;
@@ -974,13 +1027,17 @@ async function tocar(playlistId, indice) {
   if (!ep) return;
 
   estado.tocando = { playlist: playlistId, indice };
+  estado.trocandoEpisodio = false;
 
   const umVideoSo = atual.episodios.length === 1;
 
-  $("player-titulo").textContent = ep.titulo;
-  $("player-serie").textContent = umVideoSo
-    ? atual.serie.canal || ""
-    : `${atual.serie.titulo} · Ep. ${indice + 1}`;
+  // A janela é o pedaço do vídeo que este capítulo ocupa. Fora dela o player
+  // não anda: o fim do capítulo é o fim do episódio, não o fim do vídeo.
+  estado.janela = ep.fim > ep.inicio ? { inicio: ep.inicio || 0, fim: ep.fim } : null;
+
+  $("player-titulo").textContent = atual.serie.titulo;
+  $("player-serie").textContent = umVideoSo ? atual.serie.canal || "" : `EP.${indice + 1}`;
+  desenharBarraDeEpisodios();
 
   // A ficha: quantos viram, quantos curtiram e do que se trata.
   const views = ep.views || atual.serie.views;
@@ -992,15 +1049,13 @@ async function tocar(playlistId, indice) {
   estado.curtindo = { video: ep.video, base: curtidas || 0 };
   pintarCurtida();
 
-  $("player-contador").textContent = umVideoSo ? "" : `${indice + 1} de ${atual.episodios.length}`;
-  $("player-navegacao").hidden = umVideoSo;
   document.body.dataset.navegacao = umVideoSo ? "nao" : "sim";
 
   // O ponto salvo tem de ser lido antes de o registro ser reescrito, senão
   // abrir a novela apaga justamente o que se quer retomar.
   const salvo = estado.progresso[playlistId];
-  const retomarDe =
-    salvo && salvo.video === ep.video && salvo.segundos > RETOMAR_DEPOIS_S ? Math.floor(salvo.segundos) : 0;
+  const mesmoPonto = salvo && salvo.video === ep.video && (salvo.indice || 0) === indice;
+  const retomarDe = mesmoPonto && salvo.segundos > RETOMAR_DEPOIS_S ? Math.floor(salvo.segundos) : 0;
 
   // A barra já nasce no ponto de onde a novela vai voltar, em vez de piscar
   // no zero antes de o player se situar.
@@ -1011,8 +1066,6 @@ async function tocar(playlistId, indice) {
   $("player-agora").textContent = duracao(retomarDe);
   $("player-total").textContent = duracao(totalDoEp) || "0:00";
   mostrarControles();
-  $("botao-anterior").disabled = indice === 0;
-  $("botao-proximo").disabled = indice >= atual.episodios.length - 1;
 
   estado.progresso[playlistId] = {
     playlist: playlistId,
@@ -1023,26 +1076,40 @@ async function tocar(playlistId, indice) {
     total: atual.episodios.length,
     video: ep.video,
     segundos: retomarDe,
-    duracao: (salvo && salvo.duracao) || ep.segundos || 0,
+    duracao: ep.segundos || (salvo && salvo.duracao) || 0,
     em: Date.now()
   };
   gravar(GUARDA.progresso, estado.progresso);
 
   const YT = await carregarApiDoPlayer();
 
-  // startSeconds no próprio carregamento: a novela já abre no ponto, sem
-  // começar do zero e dar um pulo na frente da pessoa.
-  if (estado.player && estado.player.loadVideoById) {
-    estado.player.loadVideoById({ videoId: ep.video, startSeconds: retomarDe });
-    desligarLegenda(estado.player);
+  // O segundo de verdade: dentro do vídeo, o capítulo começa onde a fatia
+  // começa. startSeconds no próprio carregamento evita começar do zero e dar
+  // um pulo na frente da pessoa.
+  const comecoReal = (ep.inicio || 0) + retomarDe;
+
+  // Player que já existe nunca é trocado por outro. O embutido só ganha os
+  // comandos quando o iframe responde; criar um segundo por cima enquanto
+  // isso não acontece deixa os dois mudos — era o que acontecia ao pular de
+  // episódio nos primeiros segundos. Quem ainda não respondeu é acertado no
+  // onReady, que vai buscar o capítulo da vez.
+  if (estado.player) {
+    if (estado.player.loadVideoById) {
+      levarPlayerAoPonto(estado.player, ep.video, comecoReal);
+      desligarLegenda(estado.player);
+      pintarTempos();
+    }
     return;
   }
+
+  estado.videoNoAr = ep.video;
+  garantirAlvoDoPlayer();
 
   estado.player = new YT.Player("player-alvo", {
     videoId: ep.video,
     playerVars: {
       autoplay: 1,
-      start: retomarDe,
+      start: comecoReal,
       playsinline: 1,
       rel: 0,
       // Sem a barra do YouTube: quem comanda são os controles do app.
@@ -1057,6 +1124,10 @@ async function tocar(playlistId, indice) {
     events: {
       onReady: (evento) => {
         desligarLegenda(evento.target);
+        // Entre pedir o player e ele responder a pessoa pode já ter trocado
+        // de capítulo: o ponto certo é o de agora, não o de quando abriu.
+        const alvo = pontoDoCapituloAtual();
+        if (alvo) levarPlayerAoPonto(evento.target, alvo.video, alvo.segundo);
         pintarTempos();
         mostrarControles();
       },
@@ -1097,16 +1168,60 @@ function aoMudarOEstado(evento, YT) {
     // Sair na hora evita a grade de "Mais vídeos" do YouTube, que aparece
     // assim que o vídeo termina e que não dá para desligar.
     if (temProximo) irPara(1);
-    else location.hash = atual && atual.serie.tipo !== "video" ? `#/serie/${atual.serie.playlist}` : "#/";
+    else location.hash = "#/";
   }
 }
 
+/**
+ * O relógio do episódio, não o do vídeo.
+ *
+ * Como vários capítulos moram dentro do mesmo vídeo, tudo o que a tela mostra
+ * — barra, tempos, ponto guardado — é contado de dentro da janela do
+ * capítulo. `bruto` é o segundo de verdade no vídeo, para quem precisa dele.
+ */
 function relogioDoVideo() {
   const p = estado.player;
   if (!p || !p.getDuration) return null;
-  const total = p.getDuration() || 0;
-  const agora = p.getCurrentTime() || 0;
-  return { total, agora };
+  const bruto = p.getCurrentTime() || 0;
+  const inteiro = p.getDuration() || 0;
+  const j = estado.janela;
+  if (!j) return { total: inteiro, agora: bruto, bruto, inicio: 0 };
+  const total = j.fim - j.inicio;
+  return { total, agora: Math.max(0, Math.min(total, bruto - j.inicio)), bruto, inicio: j.inicio };
+}
+
+/** Leva o vídeo ao segundo pedido contando de dentro do capítulo. */
+function irAoSegundo(relativo) {
+  const t = relogioDoVideo();
+  if (!t || !estado.player || !estado.player.seekTo) return;
+  const dentro = Math.max(0, Math.min(t.total, relativo));
+  estado.player.seekTo(t.inicio + dentro, true);
+}
+
+/**
+ * O capítulo acabou quando chega ao fim da fatia — o vídeo continua, mas a
+ * novela já é outra cena. Chama o próximo sozinho, como num app de vídeo
+ * curto; no último, volta para a home.
+ */
+function vigiarFimDoEpisodio() {
+  const j = estado.janela;
+  const p = estado.player;
+  if (!j || !p || !p.getCurrentTime || !estado.tocando) return;
+  // Trocar de capítulo passa pela rota, que é assíncrona. Sem esta trava o
+  // vigia dispararia de novo a cada 300 ms enquanto o próximo não entra, e a
+  // novela pularia quatro episódios de uma vez.
+  if (estado.trocandoEpisodio) return;
+  if (p.getCurrentTime() < j.fim - 0.4) return;
+
+  const atual = estado.serieAtual;
+  const temProximo = atual && estado.tocando.indice < atual.episodios.length - 1;
+  anotarPosicao();
+  estado.trocandoEpisodio = true;
+  if (temProximo) irPara(1);
+  else {
+    p.pauseVideo();
+    location.hash = "#/";
+  }
 }
 
 function pintarTempos() {
@@ -1137,7 +1252,9 @@ function anotarPosicao() {
   const visto = estado.progresso[tocandoAgora.playlist];
   if (!visto) return;
 
-  const acabando = t.total - t.agora < PERTO_DO_FIM_S;
+  // Num capítulo de três minutos, um minuto de folga seria um terço dele.
+  const folga = Math.min(PERTO_DO_FIM_S, t.total * 0.12);
+  const acabando = t.total - t.agora < folga;
   visto.segundos = acabando ? 0 : Math.floor(t.agora);
   visto.duracao = Math.floor(t.total);
   visto.em = Date.now();
@@ -1162,7 +1279,10 @@ function fracaoVista(visto) {
 
 function ligarRelogio() {
   pararRelogio();
-  estado.relogio = setInterval(pintarTempos, 300);
+  estado.relogio = setInterval(() => {
+    pintarTempos();
+    vigiarFimDoEpisodio();
+  }, 300);
   estado.anotador = setInterval(anotarPosicao, ANOTAR_CADA_MS);
 }
 
@@ -1175,20 +1295,27 @@ function pararRelogio() {
 
 /** Mostra os controles; fixo quando pausado, sumindo sozinho quando toca. */
 function mostrarControles(fixo) {
-  $("player-controles").removeAttribute("data-escondido");
-  $("player-barra").removeAttribute("data-escondido");
+  for (const id of ["player-controles", "player-barra", "botao-episodios"]) {
+    $(id).removeAttribute("data-escondido");
+  }
   clearTimeout(estado.sumir);
   if (!fixo) esconderControlesDepois();
+}
+
+/** Tudo o que o app desenha por cima do vídeo sai de cena junto. */
+function esconderControles() {
+  for (const id of ["player-controles", "player-barra", "botao-episodios"]) {
+    $(id).dataset.escondido = "sim";
+  }
 }
 
 function esconderControlesDepois() {
   clearTimeout(estado.sumir);
   estado.sumir = setTimeout(() => {
     const p = estado.player;
-    if (p && p.getPlayerState && p.getPlayerState() === 1) {
-      $("player-controles").dataset.escondido = "sim";
-      $("player-barra").dataset.escondido = "sim";
-    }
+    // Com a grade de episódios aberta nada some: a pessoa está escolhendo.
+    if (!$("folha-episodios").hidden) return;
+    if (p && p.getPlayerState && p.getPlayerState() === 1) esconderControles();
   }, 3200);
 }
 
@@ -1202,7 +1329,7 @@ function alternarPlay() {
 function pular(segundos) {
   const t = relogioDoVideo();
   if (!t) return;
-  estado.player.seekTo(Math.max(0, Math.min(t.total, t.agora + segundos)), true);
+  irAoSegundo(t.agora + segundos);
   pintarTempos();
   mostrarControles();
 }
@@ -1212,7 +1339,108 @@ function irPara(passo) {
   const proximo = estado.tocando.indice + passo;
   const atual = estado.serieAtual;
   if (!atual || proximo < 0 || proximo >= atual.episodios.length) return;
-  location.hash = `#/ver/${estado.tocando.playlist}/${proximo}`;
+  verNovela(`#/ver/${estado.tocando.playlist}/${proximo}`);
+}
+
+/* ------------------------------------------------ a fila de episódios */
+
+const EP_POR_PAGINA = 30;
+// Abaixo disso o dedo só escorregou; acima, foi um gesto de trocar de cena.
+const ARRASTO_DE_EPISODIO = 60;
+
+/** A faixa do rodapé: em que capítulo está e de quantos. */
+function desenharBarraDeEpisodios() {
+  const atual = estado.serieAtual;
+  const tocando = estado.tocando;
+  const barra = $("botao-episodios");
+  if (!atual || !tocando || atual.episodios.length < 2) {
+    barra.hidden = true;
+    return;
+  }
+  barra.hidden = false;
+  $("player-contador").textContent = `EP.${tocando.indice + 1} / EP.${atual.episodios.length}`;
+}
+
+function abrirFolhaDeEpisodios() {
+  const atual = estado.serieAtual;
+  if (!atual) return;
+  estado.paginaDeEpisodios = Math.floor((estado.tocando ? estado.tocando.indice : 0) / EP_POR_PAGINA);
+  desenharFolhaDeEpisodios();
+  $("folha-episodios").hidden = false;
+  mostrarControles(true);
+}
+
+function fecharFolhaDeEpisodios() {
+  $("folha-episodios").hidden = true;
+  mostrarControles();
+}
+
+/** A grade numerada, em páginas de trinta, com o capítulo de agora aceso. */
+function desenharFolhaDeEpisodios() {
+  const atual = estado.serieAtual;
+  if (!atual) return;
+  const quantos = atual.episodios.length;
+  const paginas = Math.ceil(quantos / EP_POR_PAGINA);
+  const pagina = Math.min(estado.paginaDeEpisodios || 0, paginas - 1);
+  const agora = estado.tocando ? estado.tocando.indice : -1;
+
+  const abas = $("folha-abas");
+  limpar(abas);
+  // Uma só página não precisa de aba: a grade inteira já está à vista.
+  abas.hidden = paginas < 2;
+  for (let i = 0; i < paginas; i++) {
+    const de = i * EP_POR_PAGINA + 1;
+    const ate = Math.min(quantos, (i + 1) * EP_POR_PAGINA);
+    const aba = el("button", {
+      classe: "folha-aba",
+      tipo: "button",
+      texto: `${de}-${ate}`
+    });
+    if (i === pagina) aba.dataset.agora = "sim";
+    aba.addEventListener("click", () => {
+      estado.paginaDeEpisodios = i;
+      desenharFolhaDeEpisodios();
+    });
+    abas.appendChild(aba);
+  }
+
+  const grade = $("folha-grade");
+  limpar(grade);
+  for (let i = pagina * EP_POR_PAGINA; i < Math.min(quantos, (pagina + 1) * EP_POR_PAGINA); i++) {
+    const botao = el("button", { classe: "folha-ep", tipo: "button", texto: String(i + 1) });
+    if (i === agora) botao.dataset.agora = "sim";
+    botao.addEventListener("click", () => {
+      fecharFolhaDeEpisodios();
+      verNovela(`#/ver/${atual.serie.playlist}/${i}`);
+    });
+    grade.appendChild(botao);
+  }
+}
+
+/**
+ * Arrastar para cima passa ao próximo capítulo; para baixo, volta ao
+ * anterior. É assim que se anda num app de vídeo curto, e o dedo já vem
+ * treinado de outros.
+ */
+function ligarArrastoDeEpisodio(area) {
+  let partiuDe = null;
+  area.addEventListener("pointerdown", (evento) => {
+    partiuDe = { y: evento.clientY, x: evento.clientX, em: Date.now() };
+  });
+  area.addEventListener("pointerup", (evento) => {
+    if (!partiuDe) return;
+    const subiu = partiuDe.y - evento.clientY;
+    const andouDeLado = Math.abs(evento.clientX - partiuDe.x);
+    partiuDe = null;
+    // Gesto de verdade: vertical, longo o bastante e sem virar um arrasto
+    // torto para o lado.
+    if (Math.abs(subiu) < ARRASTO_DE_EPISODIO || andouDeLado > Math.abs(subiu)) return;
+    estado.arrastouEpisodio = true;
+    irPara(subiu > 0 ? 1 : -1);
+  });
+  area.addEventListener("pointercancel", () => {
+    partiuDe = null;
+  });
 }
 
 function pararPlayer() {
@@ -1239,11 +1467,89 @@ function mostrarTela(nome) {
   };
   for (const [chave, id] of Object.entries(telas)) $(id).hidden = chave !== nome;
   document.body.dataset.tela = nome;
-  if (nome !== "player") pararPlayer();
+  if (nome !== "player") {
+    pararPlayer();
+    fecharFolhaDeEpisodios();
+  }
   if (nome !== "player") window.scrollTo(0, 0);
 }
 
 /** Garante que os episódios daquela novela estão na mão. */
+/* --------------------------------------------------------- episódios */
+
+/** Número estável tirado do texto: o mesmo vídeo corta sempre igual. */
+function sementeDe(texto) {
+  let h = 2166136261;
+  for (let i = 0; i < texto.length; i++) {
+    h ^= texto.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/** Sorteio repetível: mesma semente, mesma sequência, em qualquer aparelho. */
+function sorteador(semente) {
+  let x = semente || 1;
+  return () => {
+    x ^= x << 13;
+    x ^= x >>> 17;
+    x ^= x << 5;
+    x >>>= 0;
+    return x / 4294967296;
+  };
+}
+
+/**
+ * Parte a duração do vídeo em capítulos de 2 a 5 minutos.
+ *
+ * Primeiro escolhe quantos capítulos cabem, para que nenhum fique curto nem
+ * comprido demais; depois sorteia a duração de cada um dentro do que sobra,
+ * sempre deixando folga para os que ainda vêm. Como o sorteio nasce do id do
+ * vídeo, o episódio 7 começa no mesmo segundo no celular e no computador —
+ * sem isso, o ponto guardado apontaria para outro trecho a cada aparelho.
+ */
+function fatiarEmEpisodios(totalSegundos, semente) {
+  const total = Math.floor(totalSegundos || 0);
+  // Vídeo que não dá dois capítulos fica inteiro: picar não ajudaria ninguém.
+  if (total < EP_MIN_S * 2) return [{ inicio: 0, fim: total, segundos: total }];
+
+  let n = Math.max(1, Math.round(total / EP_ALVO_S));
+  while (total / n > EP_MAX_S) n++;
+  while (n > 1 && total / n < EP_MIN_S) n--;
+
+  const sorte = sorteador(semente);
+  const partes = [];
+  let usado = 0;
+  for (let i = 0; i < n - 1; i++) {
+    const faltam = n - 1 - i;
+    const sobra = total - usado;
+    const piso = Math.max(EP_MIN_S, Math.ceil(sobra - faltam * EP_MAX_S));
+    const teto = Math.min(EP_MAX_S, Math.floor(sobra - faltam * EP_MIN_S));
+    const dura = teto <= piso ? piso : piso + Math.floor(sorte() * (teto - piso + 1));
+    partes.push({ inicio: usado, fim: usado + dura, segundos: dura });
+    usado += dura;
+  }
+  partes.push({ inicio: usado, fim: total, segundos: total - usado });
+  return partes;
+}
+
+/** O vídeo inteiro vira a fila de episódios curtos da novela. */
+function episodiosDoVideo(serie, video) {
+  const total = serie.segundos || 0;
+  return fatiarEmEpisodios(total, sementeDe(video)).map((parte, i) => ({
+    video,
+    inicio: parte.inicio,
+    fim: parte.fim,
+    segundos: parte.segundos,
+    titulo: `EP.${i + 1}`,
+    descricao: "",
+    capa: serie.capa,
+    views: i === 0 ? serie.views || 0 : 0,
+    curtidas: i === 0 ? serie.curtidas || 0 : 0,
+    posicao: i
+  }));
+}
+
 async function abrirSerie(playlistId) {
   if (estado.serieAtual && estado.serieAtual.serie.playlist === playlistId) return;
 
@@ -1262,18 +1568,7 @@ async function abrirSerie(playlistId) {
     };
     estado.serieAtual = {
       serie: serieDeUm,
-      episodios: [
-        {
-          video,
-          titulo: serieDeUm.titulo,
-          descricao: serieDeUm.descricao || "",
-          capa: serieDeUm.capa,
-          segundos: serieDeUm.segundos || 0,
-          views: serieDeUm.views || 0,
-          curtidas: serieDeUm.curtidas || 0,
-          posicao: 0
-        }
-      ],
+      episodios: episodiosDoVideo(serieDeUm, video),
       proxima: null
     };
     return;
@@ -1287,6 +1582,22 @@ async function abrirSerie(playlistId) {
 
   const resposta = await api({ acao: "episodios", playlist: playlistId });
   estado.serieAtual = { serie, episodios: resposta.episodios, proxima: resposta.proxima };
+}
+
+/**
+ * Abre o player sem deixar rastro no histórico.
+ *
+ * Quem está assistindo e volta — no botão do mouse, no gesto do celular ou no
+ * botão do Android — quer sair da novela, não desandar episódio por episódio
+ * até a tela da sinopse. Por isso, saindo da tela da novela ou de outro
+ * episódio, a rota do player troca a entrada do histórico em vez de empilhar
+ * mais uma: atrás do player fica sempre a home.
+ */
+function verNovela(rota) {
+  const agora = location.hash;
+  const empilhado = agora.startsWith("#/serie/") || agora.startsWith("#/ver/");
+  if (empilhado) location.replace(rota);
+  else location.hash = rota;
 }
 
 async function aplicarRota() {
@@ -1351,7 +1662,7 @@ function ligarEventos() {
     const atual = estado.serieAtual;
     if (!atual) return;
     const visto = estado.progresso[atual.serie.playlist];
-    location.hash = `#/ver/${atual.serie.playlist}/${visto ? visto.indice : 0}`;
+    verNovela(`#/ver/${atual.serie.playlist}/${visto ? visto.indice : 0}`);
   });
 
   $("botao-favorito").addEventListener("click", () => {
@@ -1406,12 +1717,15 @@ function ligarEventos() {
   // pena de perder a chave da API. Então a pausa fica só no nosso botão, e
   // ninguém cai nessa tela por um toque sem querer.
   $("player-toque").addEventListener("click", () => {
+    // O arrasto que acabou de trocar de episódio também gera um clique: este
+    // é o clique para ignorar, senão os controles piscam a cada gesto.
+    if (estado.arrastouEpisodio) {
+      estado.arrastouEpisodio = false;
+      return;
+    }
     const escondidos = $("player-controles").dataset.escondido === "sim";
     if (escondidos) mostrarControles();
-    else {
-      $("player-controles").dataset.escondido = "sim";
-      $("player-barra").dataset.escondido = "sim";
-    }
+    else esconderControles();
   });
 
   $("botao-play").addEventListener("click", alternarPlay);
@@ -1442,17 +1756,22 @@ function ligarEventos() {
     const t = relogioDoVideo();
     estado.arrastando = false;
     if (!t || !t.total) return;
-    estado.player.seekTo((Number(linha.value) / 1000) * t.total, true);
+    irAoSegundo((Number(linha.value) / 1000) * t.total);
     mostrarControles();
   });
 
   // Player
   $("botao-fechar-player").addEventListener("click", () => {
-    const atual = estado.serieAtual;
-    location.hash = atual ? `#/serie/${atual.serie.playlist}` : "#/";
+    location.hash = "#/";
   });
-  $("botao-anterior").addEventListener("click", () => irPara(-1));
-  $("botao-proximo").addEventListener("click", () => irPara(1));
+  $("botao-episodios").addEventListener("click", abrirFolhaDeEpisodios);
+  $("botao-fechar-folha").addEventListener("click", fecharFolhaDeEpisodios);
+  $("folha-episodios").addEventListener("click", (evento) => {
+    // Toque fora da caixa fecha a folha, como em qualquer gaveta de celular.
+    if (evento.target === $("folha-episodios")) fecharFolhaDeEpisodios();
+  });
+
+  ligarArrastoDeEpisodio($("player-toque"));
 
   for (const id of ["trilha-continuar", "trilha-top", "trilha-alta", "filtros"]) trilhaArrastavel($(id));
 
@@ -1523,7 +1842,10 @@ function ligarEventos() {
   document.addEventListener("keydown", (evento) => {
     if (document.body.dataset.tela !== "player") return;
     if (evento.target === $("player-linha")) return; // a barra tem as teclas dela
-    if (evento.key === "Escape") $("botao-fechar-player").click();
+    if (evento.key !== "Escape") return;
+    // A folha de episódios é a primeira coisa que o Esc fecha.
+    if (!$("folha-episodios").hidden) fecharFolhaDeEpisodios();
+    else $("botao-fechar-player").click();
     if (evento.key === " " || evento.key === "k") {
       evento.preventDefault();
       alternarPlay();
