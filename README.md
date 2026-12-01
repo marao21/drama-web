@@ -32,8 +32,8 @@ Abre em `http://localhost:3100`. A chave da API pode vir do ambiente:
 YOUTUBE_API_KEY=AIza... node dev-server.js
 ```
 
-Sem ela, o app pede a chave na primeira tela e guarda no aparelho — bom para
-testar, mas em produção prefira a variável de ambiente.
+Sem ela o app não funciona: quem fala com o Google é o servidor, e a chave
+não passa pelo navegador de ninguém.
 
 ## A chave da API
 
@@ -49,11 +49,12 @@ por 15 minutos (em memória e na CDN) para não gastar à toa.
 ## Estrutura
 
 ```
-index.html              a casca: as cinco telas do app
+index.html              a casca: as três telas do app
 assets/style.css        o visual (fundo escuro, capa em pé, acento rosa)
 assets/app.js           estado, rotas por hash, desenho das telas e player
 api/dramas.js           a única porta do app para o YouTube
 api/_lib/youtube.js     ponte com a API: cache, erros traduzidos, normalização
+api/_lib/canais.js      a banca: os canais que o app mostra
 dev-server.js           servidor local que imita o roteamento da Vercel
 sw.js                   service worker: guarda só a casca, nunca o catálogo
 ```
@@ -63,13 +64,22 @@ Google é `api/dramas.js`, no servidor.
 
 ## Telas
 
-1. **Primeira vez** — chave da API e o primeiro canal.
-2. **Banca** — capas em grade, filtro por canal, favoritos e "continuar
+1. **Banca** — capas em grade, filtro por canal, favoritos e "continuar
    assistindo".
-3. **Novela** — cartaz, descrição e a lista de episódios com duração.
-4. **Player** — tela cheia, anterior/próximo, e o próximo episódio entra
-   sozinho quando o atual acaba.
-5. **Canais** — adicionar e tirar canais, e guardar a chave.
+2. **Novela** — cartaz, descrição e a lista de episódios com duração.
+3. **Player** — tela cheia, anterior/próximo, curtida e o próximo episódio
+   entra sozinho quando o atual acaba.
 
-Aceita, no campo de canal: `@arroba`, link do canal, ID `UC...`, link de
-playlist ou o ID `PL...` solto.
+## A banca
+
+Os canais ficam em `api/_lib/canais.js`, no servidor — ninguém escolhe canal
+pelo app. Quem abre encontra a banca pronta, igual para todo mundo.
+
+Para mudar a lista, descubra o canal uma vez:
+
+```
+curl "http://localhost:3100/api/dramas?acao=canal&ref=@OCanal"
+```
+
+e copie `id`, `nome`, `uploads` e `foto` da resposta para o arquivo. Guardar o
+`uploads` junto evita uma consulta ao YouTube a cada abertura do app.

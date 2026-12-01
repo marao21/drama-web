@@ -3,7 +3,7 @@
 /**
  * App de novelinhas em episódios.
  *
- * O que ele faz: lê os canais que você escolheu pela YouTube Data API, mostra
+ * O que ele faz: lê a banca de canais pela YouTube Data API, mostra
  * as playlists como novelas (a capa da playlist é o cartaz) e toca os
  * episódios no player oficial do YouTube, um atrás do outro.
  *
@@ -12,8 +12,6 @@
  */
 
 const GUARDA = {
-  chave: "drama.chave",
-  canais: "drama.canais",
   series: "drama.series",
   progresso: "drama.progresso",
   favoritos: "drama.favoritos",
@@ -114,8 +112,7 @@ function emMilhares(n) {
 }
 
 const estado = {
-  chave: "",
-  canais: [],
+  canais: [], // a banca, que vem do servidor
   series: [],
   pendentes: [], // canais com página por virar: [{ canal, pagina }]
   limiteEmAlta: Infinity, // views a partir das quais a novela leva "EM ALTA"
@@ -154,8 +151,6 @@ function gravar(chave, valor) {
 }
 
 function carregarEstado() {
-  estado.chave = ler(GUARDA.chave, "") || "";
-  estado.canais = ler(GUARDA.canais, []) || [];
   estado.favoritos = ler(GUARDA.favoritos, []) || [];
   estado.curtidas = ler(GUARDA.curtidas, {}) || {};
   estado.progresso = ler(GUARDA.progresso, {}) || {};
@@ -211,7 +206,6 @@ function duracao(segundos) {
 
 async function api(params) {
   const q = new URLSearchParams(params);
-  if (estado.chave) q.set("chave", estado.chave);
 
   esperando(true);
   try {
@@ -230,78 +224,16 @@ async function api(params) {
 
 /* ------------------------------------------------------------------ canais */
 
-/** Acha o canal (ou a playlist) e guarda na lista do aparelho. */
-async function adicionarCanal(ref) {
-  const achado = await api({ acao: "canal", ref });
-
-  if (achado.tipo === "playlist") {
-    const serie = achado.serie;
-    if (estado.canais.some((c) => c.playlist === serie.playlist)) {
-      throw new Error("Essa novela já está na lista.");
-    }
-    estado.canais.push({
-      tipo: "playlist",
-      playlist: serie.playlist,
-      nome: serie.titulo,
-      foto: serie.capa,
-      canal: serie.canal
-    });
-  } else {
-    const canal = achado.canal;
-    if (estado.canais.some((c) => c.id === canal.id)) {
-      throw new Error("Esse canal já está na lista.");
-    }
-    estado.canais.push({
-      tipo: "canal",
-      id: canal.id,
-      nome: canal.nome,
-      foto: canal.foto,
-      uploads: canal.uploads
-    });
-  }
-
-  gravar(GUARDA.canais, estado.canais);
-  localStorage.removeItem(GUARDA.series);
-}
-
 /**
- * Adiciona vários canais de uma vez.
+ * A banca vem do servidor, pronta.
  *
- * Num aparelho novo, montar a banca canal por canal é trabalhoso. Colando a
- * lista inteira — separada por espaço, vírgula ou quebra de linha — a banca
- * nasce pronta.
+ * Ninguém escolhe canal: quem abre o app encontra as mesmas novelas que todo
+ * mundo. A lista mora em api/_lib/canais.js e não gasta cota da API.
  */
-async function adicionarVarios(texto) {
-  const refs = String(texto || "")
-    .split(/[\s,;]+/)
-    .map((r) => r.trim())
-    .filter(Boolean);
-
-  if (!refs.length) throw new Error("Cole o endereço de um canal ou de uma playlist.");
-
-  const entraram = [];
-  const falharam = [];
-
-  for (const ref of refs) {
-    try {
-      await adicionarCanal(ref);
-      entraram.push(ref);
-    } catch (err) {
-      falharam.push(`${ref}: ${err.message}`);
-    }
-  }
-
-  // Só é erro de verdade quando nenhum entrou.
-  if (!entraram.length) throw new Error(falharam.join(" · "));
-  return { entraram, falharam };
-}
-
-function tirarCanal(chaveDoItem) {
-  estado.canais = estado.canais.filter((c) => (c.id || c.playlist) !== chaveDoItem);
-  gravar(GUARDA.canais, estado.canais);
-  localStorage.removeItem(GUARDA.series);
-  estado.series = [];
-  estado.pendentes = [];
+async function carregarCanais() {
+  const corpo = await api({ acao: "canais" });
+  estado.canais = corpo.canais || [];
+  return estado.canais;
 }
 
 /* ------------------------------------------------------------------ novelas */
@@ -584,7 +516,7 @@ function desenharInicio() {
     mostrarAviso(
       "aviso-inicio",
       estado.busca
-        ? "Nenhuma novela com esse nome nos seus canais."
+        ? "Nenhuma novela com esse nome na banca."
         : "Nenhuma novela ainda. Abra o menu e adicione um canal."
     );
   }
@@ -644,39 +576,6 @@ function desenharSerie() {
   });
 
   $("botao-mais-episodios").hidden = !atual.proxima;
-}
-
-function desenharCanais() {
-  const lista = $("lista-canais");
-  limpar(lista);
-
-  if (!estado.canais.length) {
-    lista.appendChild(el("li", { classe: "aviso", texto: "Nenhum canal ainda." }));
-  }
-
-  for (const canal of estado.canais) {
-    const chaveDoItem = canal.id || canal.playlist;
-    const tirar = el("button", { classe: "canal-tirar", type: "button", texto: "Tirar" });
-    tirar.addEventListener("click", () => {
-      tirarCanal(chaveDoItem);
-      desenharCanais();
-    });
-
-    lista.appendChild(
-      el("li", null, [
-        el("div", { classe: "canal-linha" }, [
-          el("img", { src: canal.foto || "assets/icon-192.png", alt: "" }),
-          el("div", null, [
-            el("strong", { texto: canal.nome }),
-            el("small", { texto: canal.tipo === "playlist" ? "Playlist avulsa" : "Canal" })
-          ]),
-          tirar
-        ])
-      ])
-    );
-  }
-
-  $("campo-chave-ajuste").value = estado.chave;
 }
 
 /* ------------------------------------------------------------------ player */
@@ -782,9 +681,6 @@ async function tocar(playlistId, indice) {
   estado.curtindo = { video: ep.video, base: curtidas || 0 };
   pintarCurtida();
 
-  const sinopse = $("player-sinopse");
-  sinopse.textContent = ep.descricao || atual.serie.descricao || "";
-  sinopse.removeAttribute("data-aberta");
   $("player-contador").textContent = umVideoSo ? "" : `${indice + 1} de ${atual.episodios.length}`;
   $("player-navegacao").hidden = umVideoSo;
   document.body.dataset.navegacao = umVideoSo ? "nao" : "sim";
@@ -967,15 +863,13 @@ function pararPlayer() {
 
 function mostrarTela(nome) {
   const telas = {
-    "boas-vindas": "tela-boas-vindas",
     inicio: "tela-inicio",
     serie: "tela-serie",
-    player: "tela-player",
-    canais: "tela-canais"
+    player: "tela-player"
   };
   for (const [chave, id] of Object.entries(telas)) $(id).hidden = chave !== nome;
   document.body.dataset.tela = nome;
-  $("botao-voltar").hidden = nome === "inicio" || nome === "boas-vindas";
+  $("botao-voltar").hidden = nome === "inicio";
   if (nome !== "player") pararPlayer();
   if (nome !== "player") window.scrollTo(0, 0);
 }
@@ -1030,18 +924,7 @@ async function aplicarRota() {
   const partes = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
   mostrarAviso("aviso-serie", "");
 
-  if (!estado.canais.length) {
-    mostrarTela("boas-vindas");
-    return;
-  }
-
   try {
-    if (partes[0] === "canais") {
-      desenharCanais();
-      mostrarTela("canais");
-      return;
-    }
-
     // Link direto para uma novela precisa do catálogo na mão, senão o título
     // e a capa chegam vazios.
     if (partes.length && !estado.series.length) await carregarSeries(false);
@@ -1082,10 +965,6 @@ function ligarEventos() {
     location.hash = "#/";
   });
 
-  $("botao-canais").addEventListener("click", () => {
-    location.hash = "#/canais";
-  });
-
   let relogioDaBusca = null;
   $("campo-busca").addEventListener("input", (evento) => {
     estado.busca = evento.target.value;
@@ -1094,30 +973,6 @@ function ligarEventos() {
       if (document.body.dataset.tela !== "inicio") location.hash = "#/";
       else desenharInicio();
     }, 180);
-  });
-
-  // Primeira vez
-  $("botao-comecar").addEventListener("click", async () => {
-    const chave = $("campo-chave").value.trim();
-    const ref = $("campo-canal").value.trim();
-    if (!ref) {
-      mostrarAviso("aviso-boas-vindas", "Cole o endereço de um canal ou de uma playlist.", "erro");
-      return;
-    }
-    if (chave) {
-      estado.chave = chave;
-      gravar(GUARDA.chave, chave);
-    }
-    mostrarAviso("aviso-boas-vindas", "Procurando...");
-    try {
-      await adicionarVarios(ref);
-      await carregarSeries(true);
-      mostrarAviso("aviso-boas-vindas", "");
-      location.hash = "#/";
-      aplicarRota();
-    } catch (err) {
-      mostrarAviso("aviso-boas-vindas", err.message, "erro");
-    }
   });
 
   // Novela
@@ -1189,14 +1044,6 @@ function ligarEventos() {
 
   $("botao-play").addEventListener("click", alternarPlay);
 
-  // A sinopse abre e fecha no toque, sem tirar a pessoa do vídeo.
-  $("player-sinopse").addEventListener("click", (evento) => {
-    const node = evento.currentTarget;
-    if (node.dataset.aberta === "sim") node.removeAttribute("data-aberta");
-    else node.dataset.aberta = "sim";
-    mostrarControles(true);
-  });
-
   $("player-lado-curtidas").addEventListener("click", curtir);
 
   $("botao-voltar10").addEventListener("click", () => pular(-10));
@@ -1235,39 +1082,6 @@ function ligarEventos() {
   $("botao-anterior").addEventListener("click", () => irPara(-1));
   $("botao-proximo").addEventListener("click", () => irPara(1));
 
-  // Canais
-  $("botao-adicionar").addEventListener("click", async () => {
-    const ref = $("campo-novo-canal").value.trim();
-    if (!ref) return;
-    mostrarAviso("aviso-canais", "Procurando...");
-    try {
-      const { entraram, falharam } = await adicionarVarios(ref);
-      $("campo-novo-canal").value = "";
-      estado.series = [];
-      estado.pendentes = [];
-      desenharCanais();
-      mostrarAviso(
-        "aviso-canais",
-        [
-          `${entraram.length} ${entraram.length === 1 ? "canal entrou" : "canais entraram"}. Volte para a banca.`,
-          falharam.join(" · ")
-        ]
-          .filter(Boolean)
-          .join(" ")
-      );
-    } catch (err) {
-      mostrarAviso("aviso-canais", err.message, "erro");
-    }
-  });
-
-  $("botao-salvar-chave").addEventListener("click", () => {
-    estado.chave = $("campo-chave-ajuste").value.trim();
-    gravar(GUARDA.chave, estado.chave);
-    localStorage.removeItem(GUARDA.series);
-    estado.series = [];
-    mostrarAviso("aviso-canais", "Chave salva neste aparelho.");
-  });
-
   window.addEventListener("hashchange", aplicarRota);
 
   document.addEventListener("keydown", (evento) => {
@@ -1291,7 +1105,22 @@ function registrarServiceWorker() {
   navigator.serviceWorker.register("sw.js").catch(() => {});
 }
 
-carregarEstado();
-ligarEventos();
-aplicarRota();
-registrarServiceWorker();
+/**
+ * Arranque: a banca vem do servidor antes de qualquer tela, senão a rota não
+ * tem de onde tirar as novelas.
+ */
+(async function comecar() {
+  carregarEstado();
+  ligarEventos();
+  registrarServiceWorker();
+
+  try {
+    await carregarCanais();
+  } catch (err) {
+    mostrarTela("inicio");
+    mostrarAviso("aviso-inicio", "Não consegui falar com o servidor. Tente de novo daqui a pouco.", "erro");
+    return;
+  }
+
+  aplicarRota();
+})();

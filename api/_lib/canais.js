@@ -1,0 +1,66 @@
+"use strict";
+
+/**
+ * A banca: os canais que o app mostra.
+ *
+ * Ficam aqui, no servidor, e não no aparelho de cada pessoa. Quem abre o app
+ * não escolhe canal nenhum — abre e já encontra a banca pronta. Para mudar a
+ * lista, mexe-se neste arquivo e publica-se de novo.
+ *
+ * O "uploads" é a playlist automática com tudo que o canal já postou. Está
+ * guardado junto de propósito: com ele na mão, o app não precisa perguntar ao
+ * YouTube quem é o canal antes de buscar as novelas, e cada abertura do app
+ * sai uma chamada mais barata.
+ */
+const CANAIS = [
+  {
+    tipo: "canal",
+    id: "UCOBZraFE0kXYHewpRm-F8ZA",
+    nome: "Rei do Caos",
+    uploads: "UUOBZraFE0kXYHewpRm-F8ZA",
+    foto:
+      "https://yt3.ggpht.com/GBdHGQBzIAInHVH8QwQE1f1TS8o9TQAB6rPJeZLcswh_lsCoNeyJvVtbWoHc5G6i3zykc1C_=s800-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    tipo: "canal",
+    id: "UC-IUjArXfwegbE4tHOsXWVA",
+    nome: "BoraDrama",
+    uploads: "UU-IUjArXfwegbE4tHOsXWVA",
+    foto:
+      "https://yt3.ggpht.com/H8s4p3_EgLh6Nla1uZVa70RhJri69RWR00QhX3F0HpXB7ntc2p-feHSAZoJ6lEN2fyAjq_ds5w=s800-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    tipo: "canal",
+    id: "UCJF4JUZ7nVnuvGRTaAqNGqQ",
+    nome: "Chicha Drama",
+    uploads: "UUJF4JUZ7nVnuvGRTaAqNGqQ",
+    foto:
+      "https://yt3.ggpht.com/202CIjS6GskDcT2fe9Bblxx_HzcUSFMDqhd_Q47jrvfMni6-XWW16TNm9PxZB5YuXOhPluAO4w=s800-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    tipo: "canal",
+    id: "UCJyC52IDiEZEKfg_VZLucNw",
+    nome: "Drama de Maria",
+    uploads: "UUJyC52IDiEZEKfg_VZLucNw",
+    foto:
+      "https://yt3.ggpht.com/oKdaTgM-a0Vka4CwFVmtsWDYCNDRPz4gmgmfrYIhhQCmNsm1dCjvIG9Pd_KO5yE_J7CN4kK4PNk=s800-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    tipo: "canal",
+    id: "UCGHC9Ra05XfjDvg6gEE6BZw",
+    nome: "Teatro da Ternura",
+    uploads: "UUGHC9Ra05XfjDvg6gEE6BZw",
+    foto:
+      "https://yt3.ggpht.com/oGde1xMUS4xh6kxQEcqh3UiC2AaVmvXiRAtTIgr6dNyqM8VCVqTsMlqtqEXSO5Rrn6fRj2IDwA=s800-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    tipo: "canal",
+    id: "UCwpFJrSmsmqBvxV8VRsAOTw",
+    nome: "Teatro Chang'an",
+    uploads: "UUwpFJrSmsmqBvxV8VRsAOTw",
+    foto:
+      "https://yt3.ggpht.com/13LOoazOTHtVxW7dk1V30FsXteXs7N4wIWYsAiUF5cwPeQo8RIF1HctKHR5Wbuzbf8orYsfxeA=s800-c-k-c0x00ffffff-no-rj"
+  }
+];
+
+module.exports = { CANAIS };

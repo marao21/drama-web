@@ -4,6 +4,7 @@
  * A única porta que o app de dramas usa para falar com o YouTube.
  *
  * Ações:
+ *   /api/dramas?acao=canais                  -> a banca fixa, sem gastar cota
  *   /api/dramas?acao=canal&ref=@algum        -> acha o canal (ou a playlist colada)
  *   /api/dramas?acao=series&canal=UC...      -> as novelas daquele canal
  *   /api/dramas?acao=playlist&id=PL...       -> uma novela avulsa
@@ -11,6 +12,7 @@
  */
 
 const yt = require("./_lib/youtube");
+const { CANAIS } = require("./_lib/canais");
 
 /** Chave do ambiente; em último caso, a que a pessoa guardou no aparelho. */
 function pegarChave(req) {
@@ -20,6 +22,13 @@ function pegarChave(req) {
 
 module.exports = async function handler(req, res) {
   const q = req.query || {};
+  // A banca é fixa e não custa chave nenhuma: responde antes de tudo.
+  if (q.acao === "canais") {
+    res.setHeader("Cache-Control", "public, s-maxage=900, stale-while-revalidate=3600");
+    res.status(200).json({ canais: CANAIS });
+    return;
+  }
+
   const chave = pegarChave(req);
 
   if (!chave) {

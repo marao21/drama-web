@@ -28,53 +28,10 @@
         </svg>
         <input id="campo-busca" type="search" placeholder="Buscar novela" autocomplete="off" />
       </div>
-      <button class="topo-acao" id="botao-canais" type="button" aria-label="Canais e ajustes">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="5" r="1.6" />
-          <circle cx="12" cy="12" r="1.6" />
-          <circle cx="12" cy="19" r="1.6" />
-        </svg>
-      </button>
     </header>
 
     <main id="palco">
-      <!-- 1. Primeira vez: chave da API e primeiro canal -->
-      <section class="tela tela-inicio-vazia" id="tela-boas-vindas" hidden>
-        <div class="vazio">
-          <h2>Monte a sua banca de novelinhas</h2>
-          <p class="vazio-texto">
-            O app mostra as capas e toca os episódios direto do YouTube, no player oficial. Nada é
-            baixado nem rehospedado aqui: quem publica continua com as visualizações.
-          </p>
-
-          <ol class="passos">
-            <li>
-              <strong>Chave da API</strong>
-              <span>
-                Crie uma em
-                <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener"
-                  >console.cloud.google.com</a
-                >
-                e ative a <em>YouTube Data API v3</em>. É de graça.
-              </span>
-              <input id="campo-chave" type="password" placeholder="AIza..." autocomplete="off" spellcheck="false" />
-            </li>
-            <li>
-              <strong>Um canal de drama</strong>
-              <span>
-                Cole o endereço do canal no YouTube, o @arroba dele, ou o link de uma playlist. Pode
-                colar vários de uma vez, separados por espaço.
-              </span>
-              <input id="campo-canal" type="text" placeholder="@UmCanal @OutroCanal" autocomplete="off" spellcheck="false" />
-            </li>
-          </ol>
-
-          <button class="botao-forte" id="botao-comecar" type="button">Começar</button>
-          <p class="aviso" id="aviso-boas-vindas" role="status"></p>
-        </div>
-      </section>
-
-      <!-- 2. A banca: capas em grade -->
+      <!-- 1. A banca: capas em grade -->
       <section class="tela" id="tela-inicio" hidden>
         <h2 class="faixa-titulo" id="titulo-filtros" hidden>Categorias</h2>
         <nav class="filtros" id="filtros" aria-label="Categorias e canais"></nav>
@@ -90,7 +47,7 @@
         <button class="botao-fraco" id="botao-mais-series" type="button" hidden>Carregar mais</button>
       </section>
 
-      <!-- 3. A novela e seus episódios -->
+      <!-- 2. A novela e seus episódios -->
       <section class="tela" id="tela-serie" hidden>
         <div class="capa-serie">
           <img class="capa-serie-fundo" id="serie-fundo" alt="" aria-hidden="true" />
@@ -113,7 +70,7 @@
         <button class="botao-fraco" id="botao-mais-episodios" type="button" hidden>Carregar mais episódios</button>
       </section>
 
-      <!-- 4. O player, em tela cheia -->
+      <!-- 3. O player, em tela cheia -->
       <section class="tela tela-player" id="tela-player" hidden>
         <div class="player-moldura">
           <div id="player-alvo"></div>
@@ -147,10 +104,10 @@
             </button>
           </div>
 
-          <!-- Ficha da novela: nome e sinopse, como nos apps do gênero. -->
+          <!-- Ficha da novela: só o nome. A descrição do YouTube é texto de
+               divulgação do canal, não serve de sinopse. -->
           <div class="player-ficha">
             <strong class="player-nome" id="player-titulo"></strong>
-            <p class="player-sinopse" id="player-sinopse"></p>
           </div>
 
           <input
@@ -193,28 +150,6 @@
         </div>
       </section>
 
-      <!-- 5. Canais e chave -->
-      <section class="tela" id="tela-canais" hidden>
-        <h2 class="faixa-titulo">Seus canais</h2>
-        <ul class="lista-canais" id="lista-canais"></ul>
-
-        <h3 class="faixa-titulo">Adicionar</h3>
-        <div class="linha-adicionar">
-          <input id="campo-novo-canal" type="text" placeholder="@canal, link do canal ou da playlist" autocomplete="off" />
-          <button class="botao-forte" id="botao-adicionar" type="button">Adicionar</button>
-        </div>
-        <p class="aviso" id="aviso-canais" role="status"></p>
-
-        <h3 class="faixa-titulo">Chave da API</h3>
-        <div class="linha-adicionar">
-          <input id="campo-chave-ajuste" type="password" placeholder="AIza..." autocomplete="off" spellcheck="false" />
-          <button class="botao-fraco" id="botao-salvar-chave" type="button">Salvar</button>
-        </div>
-        <p class="nota">
-          Em produção, deixe a chave na variável de ambiente <code>YOUTUBE_API_KEY</code> da Vercel: aí
-          ela não passa pelo navegador de ninguém.
-        </p>
-      </section>
     </main>
 
     <div class="carregando" id="carregando" hidden><span></span></div>
