@@ -20,6 +20,10 @@ const TIMEOUT_MS = 10000;
 const CACHE_MS = 15 * 60 * 1000;
 const CACHE_MAX = 300;
 
+// A partir de 20 minutos, um vídeo não é capítulo de novela: é a novela
+// inteira. É a linha que separa os dois feitios de canal.
+const NOVELA_INTEIRA_S = 20 * 60;
+
 const cache = new Map();
 
 function lerCache(chaveCache) {
@@ -179,9 +183,57 @@ async function seriesDoCanal(canalId, chave, pagina, uploads) {
   // prefixo vid: no cursor diz que estamos virando página no feed de vídeos,
   // não na lista de playlists.
   const modoVideo = typeof pagina === "string" && pagina.startsWith("vid:");
-
   if (modoVideo) return novelasDeVideoAvulso(canalId, chave, uploads, pagina.slice(4));
 
+  // Primeira página: é aqui que se decide o feitio do canal.
+  if (!pagina && uploads) {
+    const feed = await episodiosDaPlaylist(uploads, chave, "");
+    if (feed.episodios.length && tempoDoMeio(feed.episodios) >= NOVELA_INTEIRA_S) {
+      return daFeedParaNovelas(feed, canalId);
+    }
+    // Vídeo curto: o canal publica em capítulos, então as playlists é que são
+    // as novelas. Se não houver nenhuma, cada vídeo vira uma novela mesmo.
+    const comPlaylists = await playlistsComoNovelas(canalId, chave, "");
+    return comPlaylists.series.length ? comPlaylists : daFeedParaNovelas(feed, canalId);
+  }
+
+  return playlistsComoNovelas(canalId, chave, pagina);
+}
+
+/**
+ * A duração do meio dos vídeos do canal.
+ *
+ * É o que separa os dois feitios sem precisar adivinhar pelo título: canal de
+ * capítulos publica vídeos de poucos minutos, e canal de novela fechada
+ * publica vídeos de uma hora ou mais. A mediana ignora o vídeo esquisito
+ * solto no meio, que a média não ignoraria.
+ */
+function tempoDoMeio(itens) {
+  const tempos = itens.map((i) => i.segundos).filter((s) => s > 0).sort((a, b) => a - b);
+  if (!tempos.length) return 0;
+  return tempos[Math.floor(tempos.length / 2)];
+}
+
+function daFeedParaNovelas(feed, canalId) {
+  return {
+    series: feed.episodios.map((ep) => ({
+      playlist: `vid:${ep.video}`,
+      tipo: "video",
+      video: ep.video,
+      titulo: ep.titulo,
+      descricao: "",
+      capa: ep.capa,
+      episodios: 0,
+      segundos: ep.segundos,
+      canal: ep.canal,
+      canalId
+    })),
+    proxima: feed.proxima ? `vid:${feed.proxima}` : null
+  };
+}
+
+/** As playlists do canal tratadas como novelas em capítulos. */
+async function playlistsComoNovelas(canalId, chave, pagina) {
   const params = { part: "snippet,contentDetails", channelId: canalId, maxResults: "50" };
   if (pagina) params.pageToken = pagina;
 
@@ -199,10 +251,8 @@ async function seriesDoCanal(canalId, chave, pagina, uploads) {
     }))
     .filter((s) => s.episodios > 0);
 
-  if (series.length) return { series, proxima: corpo.nextPageToken || null };
-
-  // Canal sem playlist nenhuma: cada vídeo é uma novela fechada.
-  return novelasDeVideoAvulso(canalId, chave, uploads, "");
+  // Lista vazia é resposta legítima: quem chamou decide o que fazer.
+  return { series, proxima: series.length ? corpo.nextPageToken || null : null };
 }
 
 /** Os vídeos do canal, cada um virando uma novela de um vídeo só. */

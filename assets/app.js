@@ -369,7 +369,9 @@ function cartaoDeSerie(serie) {
   });
 
   const capa = el("div", { classe: "cartao-capa" }, [
-    el("img", { src: serie.capa || "assets/icon-512.png", alt: "", loading: "lazy" }),
+    // Sem capa não entra imagem nenhuma: um ícone esticado fica pior do que
+    // o fundo liso, e o nome da novela já está impresso em cima.
+    serie.capa ? el("img", { src: serie.capa, alt: "", loading: "lazy" }) : null,
     el("span", { classe: "cartao-brilho" }),
     marca ? el("span", { classe: "cartao-marca", texto: marca.texto, "data-cor": marca.cor }) : null,
     // Novela em capítulos mostra quantos; novela de um vídeo só mostra quanto
@@ -454,7 +456,7 @@ function desenharContinuar() {
   for (const visto of vistos) {
     const cartao = el("button", { classe: "cartao", type: "button" }, [
       el("div", { classe: "cartao-capa" }, [
-        el("img", { src: visto.capa || "assets/icon-512.png", alt: "", loading: "lazy" }),
+        visto.capa ? el("img", { src: visto.capa, alt: "", loading: "lazy" }) : null,
         el("span", { classe: "cartao-brilho" }),
         el("span", { classe: "cartao-eps", texto: `Ep. ${visto.indice + 1}` }),
         el("span", { classe: "cartao-nome", texto: visto.serie || visto.titulo }),

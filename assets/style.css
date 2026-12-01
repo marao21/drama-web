@@ -383,7 +383,8 @@ code {
   aspect-ratio: 2 / 3;
   border-radius: var(--raio);
   overflow: hidden;
-  background: var(--fundo-cartao);
+  /* Novela sem capa fica com este fundo, que já é um cartaz sóbrio por si. */
+  background: linear-gradient(160deg, #241a2e, #15151f 60%, #1d1424);
 }
 
 .cartao-capa img {
