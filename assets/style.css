@@ -945,6 +945,10 @@ body[data-tela="player"] .rodape {
 }
 
 .player-moldura {
+  /* A camada que escuta o toque é filha daqui. Sem este position ela se
+     prendia à tela inteira e cobria a faixa dos episódios: tocar na faixa
+     dava pausa em vez de abrir a grade. */
+  position: relative;
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
