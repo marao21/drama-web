@@ -276,10 +276,17 @@ body[data-tela="canais"] .busca {
 .trilha {
   display: flex;
   gap: 10px;
+  /* Arrastar a fileira não pode selecionar os textos dos cartazes. */
+  user-select: none;
   margin: 0 -12px;
   padding: 0 12px 4px;
   overflow-x: auto;
   scrollbar-width: none;
+}
+
+.trilha[data-arrastando="sim"],
+.filtros[data-arrastando="sim"] {
+  cursor: grabbing;
 }
 
 .trilha::-webkit-scrollbar {

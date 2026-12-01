@@ -484,6 +484,67 @@ function desenharContinuar() {
 }
 
 /**
+ * Deixa uma fileira rolar com o mouse: arrastando, e com a roda do mouse.
+ *
+ * No celular o dedo já rolava, mas no computador a barra está escondida e a
+ * roda rola a página, não a fileira — o Top 10 e o "continuar assistindo"
+ * ficavam presos no primeiro cartaz. O arrasto só vira arrasto depois de uns
+ * poucos pixels, senão um clique no cartaz viraria rolagem e a novela não
+ * abriria.
+ */
+const ARRASTO_MINIMO = 6;
+
+function trilhaArrastavel(trilha) {
+  let pegando = false;
+  let arrastou = false;
+  let xInicial = 0;
+  let rolagemInicial = 0;
+
+  trilha.addEventListener("pointerdown", (evento) => {
+    if (evento.pointerType === "touch") return; // o dedo já faz isso sozinho
+    pegando = true;
+    arrastou = false;
+    xInicial = evento.clientX;
+    rolagemInicial = trilha.scrollLeft;
+  });
+
+  trilha.addEventListener("pointermove", (evento) => {
+    if (!pegando) return;
+    const andou = evento.clientX - xInicial;
+    if (!arrastou && Math.abs(andou) < ARRASTO_MINIMO) return;
+    arrastou = true;
+    trilha.dataset.arrastando = "sim";
+    trilha.scrollLeft = rolagemInicial - andou;
+  });
+
+  const soltar = () => {
+    pegando = false;
+    delete trilha.dataset.arrastando;
+  };
+  trilha.addEventListener("pointerup", soltar);
+  trilha.addEventListener("pointercancel", soltar);
+  trilha.addEventListener("pointerleave", soltar);
+
+  // Soltar depois de arrastar não pode abrir a novela que estava sob o dedo.
+  trilha.addEventListener("click", (evento) => {
+    if (!arrastou) return;
+    evento.preventDefault();
+    evento.stopPropagation();
+    arrastou = false;
+  }, true);
+
+  // Roda do mouse vertical rola a fileira de lado; quem tem roda horizontal
+  // ou trackpad continua usando a dele.
+  trilha.addEventListener("wheel", (evento) => {
+    if (Math.abs(evento.deltaY) <= Math.abs(evento.deltaX)) return;
+    const cabe = trilha.scrollWidth > trilha.clientWidth + 1;
+    if (!cabe) return;
+    evento.preventDefault();
+    trilha.scrollLeft += evento.deltaY;
+  }, { passive: false });
+}
+
+/**
  * As dez mais vistas, com o número grande atrás do cartaz.
  *
  * Segue o que está na tela: filtrou por canal ou buscou, o top passa a ser o
@@ -1189,6 +1250,8 @@ function ligarEventos() {
   });
   $("botao-anterior").addEventListener("click", () => irPara(-1));
   $("botao-proximo").addEventListener("click", () => irPara(1));
+
+  for (const id of ["trilha-continuar", "trilha-top", "filtros"]) trilhaArrastavel($(id));
 
   window.addEventListener("hashchange", aplicarRota);
 
