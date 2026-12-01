@@ -663,9 +663,18 @@ body[data-tela="player"] .rodape {
   bottom: 26px;
 }
 
+/* A categoria vira etiqueta embaixo do cartaz: solta, como texto cinza, ela
+   sumia no fundo escuro e ninguem via que a novela tinha genero. */
 .cartao-genero {
-  color: var(--texto-fraco);
-  font-size: 0.74rem;
+  /* O cartão é uma coluna flex: a etiqueta encolhe ao tamanho do texto. */
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 3px 9px;
+  border-radius: 7px;
+  background: #23232e;
+  color: #b9b9c8;
+  font-size: 0.7rem;
+  font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
