@@ -25,13 +25,6 @@
         </svg>
         <input id="campo-busca" type="search" placeholder="Buscar novela" autocomplete="off" />
       </div>
-      <button class="topo-acao" id="botao-conta" type="button" aria-label="Sua conta">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="8" r="3.4" />
-          <path d="M4.8 20a7.2 7.2 0 0114.4 0" />
-        </svg>
-        <i class="topo-ponto" id="topo-ponto" hidden></i>
-      </button>
     </header>
 
     <main id="palco">
@@ -208,6 +201,31 @@
       </section>
 
     </main>
+
+    <!-- O rodapé: onde se anda no app. Some no player, que é tela cheia. -->
+    <nav class="rodape" id="rodape" aria-label="Navegação">
+      <button class="rodape-item" id="aba-inicio" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="16" rx="4" />
+          <path d="M10 9.5l5 2.5-5 2.5z" />
+        </svg>
+        <span>Início</span>
+      </button>
+      <button class="rodape-item" id="aba-lista" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M7 4h10a1 1 0 011 1v15l-6-3.5L6 20V5a1 1 0 011-1z" />
+        </svg>
+        <span>Lista</span>
+      </button>
+      <button class="rodape-item" id="botao-conta" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="8" r="3.4" />
+          <path d="M4.8 20a7.2 7.2 0 0114.4 0" />
+        </svg>
+        <i class="topo-ponto" id="topo-ponto" hidden></i>
+        <span>Perfil</span>
+      </button>
+    </nav>
 
     <div class="carregando" id="carregando" hidden><span></span></div>
 

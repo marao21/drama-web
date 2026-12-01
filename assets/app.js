@@ -783,7 +783,9 @@ function desenharInicio() {
   const lista = seriesNaTela();
   $("titulo-grade").textContent = estado.busca
     ? `Resultados (${lista.length})`
-    : `Novelas (${lista.length})`;
+    : estado.filtro === "favoritos"
+      ? `Minha lista (${lista.length})`
+      : `Novelas (${lista.length})`;
 
   for (const serie of lista) grade.appendChild(cartaoDeSerie(serie));
 
@@ -795,7 +797,9 @@ function desenharInicio() {
       "aviso-inicio",
       estado.busca
         ? "Nenhuma novela com esse nome na banca."
-        : "Nenhuma novela ainda. Tente de novo daqui a pouco."
+        : estado.filtro === "favoritos"
+          ? "Sua lista está vazia. Abra uma novela e toque em Favoritar."
+          : "Nenhuma novela ainda. Tente de novo daqui a pouco."
     );
   }
 }
@@ -891,8 +895,20 @@ function pintarModoDaConta() {
 }
 
 /** A bolinha verde no boneco do topo: entrou. */
+/** Acende a aba em que se está e apaga as outras. */
+function pintarRodape(aba) {
+  estado.abaAgora = aba;
+  const abas = { inicio: "aba-inicio", lista: "aba-lista", conta: "botao-conta" };
+  for (const [nome, id] of Object.entries(abas)) {
+    const botao = $(id);
+    if (nome === aba) botao.dataset.agora = "sim";
+    else botao.removeAttribute("data-agora");
+  }
+}
+
 function pintarBotaoDaConta() {
-  $("botao-conta").hidden = !Conta.contaOferecida();
+  // A aba Perfil fica sempre no rodapé; sem nuvem configurada ela só não
+  // acende o pontinho de "tem conta".
   $("topo-ponto").hidden = !Conta.temConta();
 }
 
@@ -1629,6 +1645,17 @@ async function aplicarRota() {
     if (partes[0] === "conta") {
       desenharConta();
       mostrarTela("conta");
+      pintarRodape("conta");
+      return;
+    }
+
+    // A Lista é a banca filtrada pelos favoritos: mesma tela, outro recorte.
+    if (partes[0] === "lista") {
+      if (!estado.series.length) await carregarSeries(false);
+      estado.filtro = "favoritos";
+      desenharInicio();
+      mostrarTela("inicio");
+      pintarRodape("lista");
       return;
     }
 
@@ -1640,6 +1667,7 @@ async function aplicarRota() {
       await abrirSerie(partes[1]);
       desenharSerie();
       mostrarTela("serie");
+      pintarRodape("inicio");
       return;
     }
 
@@ -1652,8 +1680,11 @@ async function aplicarRota() {
     }
 
     if (!estado.series.length) await carregarSeries(false);
+    // Sair da Lista pela aba Início desfaz o recorte dos favoritos.
+    if (estado.filtro === "favoritos" && estado.abaAgora === "lista") estado.filtro = "todos";
     desenharInicio();
     mostrarTela("inicio");
+    pintarRodape("inicio");
   } catch (err) {
     mostrarTela(partes.length ? "serie" : "inicio");
     mostrarAviso(partes.length ? "aviso-serie" : "aviso-inicio", err.message, "erro");
@@ -1795,6 +1826,17 @@ function ligarEventos() {
   // Conta
   $("botao-conta").addEventListener("click", () => {
     location.hash = "#/conta";
+  });
+
+  $("aba-inicio").addEventListener("click", () => {
+    estado.filtro = "todos";
+    if (location.hash === "#/" || location.hash === "") aplicarRota();
+    else location.hash = "#/";
+  });
+
+  $("aba-lista").addEventListener("click", () => {
+    if (location.hash === "#/lista") aplicarRota();
+    else location.hash = "#/lista";
   });
 
   $("botao-trocar-modo").addEventListener("click", () => {
