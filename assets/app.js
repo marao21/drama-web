@@ -1004,11 +1004,19 @@ function ligarEventos() {
   });
 
   // Controles do player
+  // Tocar na tela só mostra e esconde os controles: nunca pausa.
+  //
+  // O player embutido se identifica quando o vídeo está pausado — foto do
+  // canal, compartilhar, logo — e isso não dá para desligar nem cobrir, sob
+  // pena de perder a chave da API. Então a pausa fica só no nosso botão, e
+  // ninguém cai nessa tela por um toque sem querer.
   $("player-toque").addEventListener("click", () => {
     const escondidos = $("player-controles").dataset.escondido === "sim";
-    // Primeiro toque só traz os controles de volta; o segundo é que pausa.
     if (escondidos) mostrarControles();
-    else alternarPlay();
+    else {
+      $("player-controles").dataset.escondido = "sim";
+      $("player-barra").dataset.escondido = "sim";
+    }
   });
 
   $("botao-play").addEventListener("click", alternarPlay);
