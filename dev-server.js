@@ -18,6 +18,26 @@ const { URL } = require("url");
 const PORT = Number(process.env.PORT || 3100);
 const ROOT = __dirname;
 
+/**
+ * Lê o .env, se existir, sem depender de biblioteca nenhuma.
+ *
+ * É onde a chave da API mora durante o desenvolvimento. O arquivo está no
+ * .gitignore de propósito: chave não entra em repositório.
+ */
+(function lerEnv() {
+  const arquivo = path.join(ROOT, ".env");
+  if (!fs.existsSync(arquivo)) return;
+  for (const linha of fs.readFileSync(arquivo, "utf8").split(/\r?\n/)) {
+    const limpa = linha.trim();
+    if (!limpa || limpa.startsWith("#")) continue;
+    const corte = limpa.indexOf("=");
+    if (corte < 1) continue;
+    const nome = limpa.slice(0, corte).trim();
+    const valor = limpa.slice(corte + 1).trim().replace(/^["']|["']$/g, "");
+    if (!(nome in process.env)) process.env[nome] = valor;
+  }
+})();
+
 const MIME = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",

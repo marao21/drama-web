@@ -370,6 +370,9 @@ code {
   display: flex;
   flex-direction: column;
   gap: 7px;
+  /* Sem isto, o min-width:auto do flex deixa a capa de 1280px mandar na
+     largura e o cartão da trilha estoura para o tamanho da imagem. */
+  min-width: 0;
   border: 0;
   padding: 0;
   background: transparent;
