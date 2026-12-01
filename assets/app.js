@@ -500,6 +500,7 @@ function cartaoDeSerie(serie) {
   const visto = estado.progresso[serie.playlist];
   const marca = marcaDa(serie);
   const umVideoSo = serie.tipo === "video";
+  const episodiosNoCartaz = serie.episodios || (serie.segundos ? quantosEpisodios(serie.segundos) : 0);
 
   const play = el("span", {
     classe: "cartao-play",
@@ -525,13 +526,12 @@ function cartaoDeSerie(serie) {
     serie.capa ? el("img", { src: serie.capa, alt: "", loading: "lazy" }) : null,
     el("span", { classe: "cartao-brilho" }),
     marca ? el("span", { classe: "cartao-marca", texto: marca.texto, "data-cor": marca.cor }) : null,
-    // Novela em capítulos mostra quantos; novela de um vídeo só mostra quanto
-    // tempo dura, que é a informação que importa antes de começar.
-    serie.episodios
-      ? el("span", { classe: "cartao-eps", texto: `${serie.episodios} ep.` })
-      : serie.segundos
-        ? el("span", { classe: "cartao-eps", texto: duracao(serie.segundos) })
-        : null,
+    // Quantos capítulos, nunca a duração do vídeo inteiro: o vídeo tem uma
+    // hora e meia, mas ninguém assiste uma hora e meia — assiste o capítulo.
+    // "1:50:54" num cartaz só assusta.
+    episodiosNoCartaz
+      ? el("span", { classe: "cartao-eps", texto: `${episodiosNoCartaz} ep.` })
+      : null,
     el("span", { classe: "cartao-nome", texto: serie.titulo }),
     serie.views ? el("span", { classe: "cartao-views" }, [iconePlay(), emMilhares(serie.views)]) : null,
     play,
@@ -814,14 +814,13 @@ function desenharSerie() {
   $("serie-cartaz").alt = serie.titulo;
   $("serie-titulo").textContent = serie.titulo;
 
-  // Novela de um vídeo só se mede em minutos, não em episódios.
-  const umVideoSo = serie.tipo === "video" || episodios.length === 1;
+  // Mesmo o vídeo único vira vários capítulos: a medida da novela é em
+  // episódios. Só o que não dá nem dois capítulos se mede em minutos.
   const total = serie.episodios || episodios.length;
-  const medida = umVideoSo
-    ? duracao(serie.segundos || (episodios[0] && episodios[0].segundos))
-    : total
+  const medida =
+    total > 1
       ? `${total} episódios`
-      : "";
+      : duracao(serie.segundos || (episodios[0] && episodios[0].segundos));
   $("serie-meta").textContent = [serie.canal, medida].filter(Boolean).join(" · ");
 
   const descricao = $("serie-descricao");
@@ -834,7 +833,8 @@ function desenharSerie() {
   botaoFav.setAttribute("aria-pressed", String(favorito));
 
   const visto = estado.progresso[serie.playlist];
-  $("botao-assistir").textContent = visto && !umVideoSo ? `Continuar do ep. ${visto.indice + 1}` : "Assistir";
+  $("botao-assistir").textContent =
+    visto && total > 1 ? `Continuar do ep. ${visto.indice + 1}` : "Assistir";
 
   const lista = $("episodios");
   limpar(lista);
@@ -1297,8 +1297,12 @@ function anotarPosicao() {
 
 /** O que o cartaz de "continuar assistindo" anuncia: o que falta, ou o episódio. */
 function faltaDe(visto) {
-  const umVideoSo = visto.total === 1;
-  if (!umVideoSo) return `Ep. ${visto.indice + 1}`;
+  // Registro guardado antes de a novela virar capítulos traz total 1 e
+  // mostraria "faltam 1:53:48" — justo o relógio que não cabe num cartaz.
+  // Então a conta é refeita pela duração que o catálogo conhece hoje.
+  const serie = estado.series.find((s) => s.playlist === visto.playlist);
+  const total = visto.total > 1 ? visto.total : quantosEpisodios(serie && serie.segundos);
+  if (total > 1) return `Ep. ${visto.indice + 1}`;
   const falta = (visto.duracao || 0) - (visto.segundos || 0);
   return visto.segundos && falta > 0 ? `faltam ${duracao(falta)}` : "do começo";
 }
@@ -1571,14 +1575,22 @@ function sorteador(semente) {
  * vídeo, o episódio 7 começa no mesmo segundo no celular e no computador —
  * sem isso, o ponto guardado apontaria para outro trecho a cada aparelho.
  */
+/** Em quantos capítulos esse vídeo cabe, sem precisar montar as fatias. */
+function quantosEpisodios(totalSegundos) {
+  const total = Math.floor(totalSegundos || 0);
+  if (total < EP_MIN_S * 2) return 1;
+  let n = Math.max(1, Math.round(total / EP_ALVO_S));
+  while (total / n > EP_MAX_S) n++;
+  while (n > 1 && total / n < EP_MIN_S) n--;
+  return n;
+}
+
 function fatiarEmEpisodios(totalSegundos, semente) {
   const total = Math.floor(totalSegundos || 0);
   // Vídeo que não dá dois capítulos fica inteiro: picar não ajudaria ninguém.
   if (total < EP_MIN_S * 2) return [{ inicio: 0, fim: total, segundos: total }];
 
-  let n = Math.max(1, Math.round(total / EP_ALVO_S));
-  while (total / n > EP_MAX_S) n++;
-  while (n > 1 && total / n < EP_MIN_S) n--;
+  const n = quantosEpisodios(total);
 
   const sorte = sorteador(semente);
   const partes = [];
