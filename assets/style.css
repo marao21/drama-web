@@ -458,6 +458,44 @@ code {
   color: #22160a;
 }
 
+.cartao-marca[data-cor="verde"] {
+  background: #1fa363;
+}
+
+/* Quantas pessoas já viram, com o triangulinho de play na frente. */
+.cartao-views {
+  position: absolute;
+  bottom: 8px;
+  left: 9px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.7rem;
+  font-weight: 650;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
+}
+
+.cartao-views svg {
+  width: 11px;
+  height: 11px;
+  fill: #fff;
+  stroke: none;
+}
+
+/* O nome sobe um pouco para não encostar na contagem. */
+.cartao-views ~ .cartao-nome,
+.cartao-nome:has(~ .cartao-views) {
+  bottom: 26px;
+}
+
+.cartao-genero {
+  color: var(--texto-fraco);
+  font-size: 0.74rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* Quantos episódios, discreto no alto à direita. */
 .cartao-eps {
   position: absolute;
@@ -829,6 +867,61 @@ code {
 
 body[data-tela="player"][data-navegacao="sim"] .player-controles {
   bottom: 65px;
+}
+
+/* ---------- ficha da novela, dentro do player ---------- */
+
+.player-ficha {
+  display: grid;
+  gap: 6px;
+  padding-bottom: 10px;
+}
+
+.player-nome {
+  font-size: 0.95rem;
+  line-height: 1.3;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.player-numeros {
+  display: flex;
+  gap: 14px;
+  color: #d6d6e2;
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.player-numero:empty {
+  display: none;
+}
+
+.player-sinopse {
+  margin: 0;
+  color: #b9b9c8;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  cursor: pointer;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.player-sinopse[data-aberta="sim"] {
+  -webkit-line-clamp: 6;
+  line-clamp: 6;
+  overflow-y: auto;
+  max-height: 28vh;
+}
+
+.player-sinopse:empty {
+  display: none;
 }
 
 .player-linha {

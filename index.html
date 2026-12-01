@@ -127,12 +127,21 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
           <div class="player-texto">
-            <strong id="player-titulo"></strong>
             <span id="player-serie"></span>
           </div>
         </div>
         <!-- Os controles do app, no lugar dos do YouTube. -->
         <div class="player-controles" id="player-controles">
+          <!-- Ficha da novela: nome, números e sinopse, como nos apps do gênero. -->
+          <div class="player-ficha">
+            <strong class="player-nome" id="player-titulo"></strong>
+            <div class="player-numeros">
+              <span class="player-numero" id="player-views"></span>
+              <span class="player-numero" id="player-curtidas"></span>
+            </div>
+            <p class="player-sinopse" id="player-sinopse"></p>
+          </div>
+
           <input
             class="player-linha"
             id="player-linha"

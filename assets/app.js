@@ -25,6 +25,14 @@ const CACHE_SERIES_MS = 60 * 60 * 1000;
 // de cota por página, então uma varredura dessas sai por 16 das 10.000 do dia.
 const PAGINAS_POR_VEZ = 8;
 
+// Publicada nos últimos 10 dias leva a tarja de NOVO.
+const NOVA_POR_DIAS = 10;
+// "Em alta" é relativo ao próprio acervo: entram os 10% mais vistos. Um
+// número fixo não serviria, porque canal grande e canal pequeno vivem em
+// escalas diferentes. O piso evita dar destaque a quase ninguém num canal novo.
+const EM_ALTA_FATIA = 0.9;
+const EM_ALTA_PISO = 30000;
+
 /**
  * As categorias saem do próprio nome da novela: o YouTube não diz o gênero de
  * uma playlist, então a pista que existe é o título. Não é perfeito, mas é o
@@ -71,13 +79,37 @@ function categoriasDa(serie) {
   return CATEGORIAS.filter((cat) => cat.palavras.some((p) => texto.includes(p))).map((c) => c.nome);
 }
 
-/** A tarja do canto do cartaz, quando o título deixa claro o que é. */
+/**
+ * A tarja do canto do cartaz.
+ *
+ * Vale uma por novela, nesta ordem: o que é recente ganha de o que é popular,
+ * e os dois ganham do que o título declara.
+ */
 function marcaDa(serie) {
+  if (ehNova(serie)) return { texto: "NOVO", cor: "verde" };
+  if (serie.views && serie.views >= estado.limiteEmAlta) return { texto: "EM ALTA", cor: "ouro" };
+
   const texto = simples(serie.titulo);
   if (texto.includes("dublad")) return { texto: "DUBLADO", cor: "rosa" };
-  if (texto.includes("complet")) return { texto: "COMPLETO", cor: "ouro" };
+  if (texto.includes("complet")) return { texto: "COMPLETO", cor: "rosa" };
   if (texto.includes("legendad")) return { texto: "LEGENDADO", cor: "rosa" };
   return null;
+}
+
+function ehNova(serie) {
+  if (!serie.publicado) return false;
+  return Date.now() - new Date(serie.publicado).getTime() < NOVA_POR_DIAS * 24 * 60 * 60 * 1000;
+}
+
+/** 1.234.567 -> "1,2 mi"; 45.300 -> "45 mil" */
+function emMilhares(n) {
+  const numero = Number(n) || 0;
+  if (numero >= 1000000) {
+    const mi = numero / 1000000;
+    return `${(mi >= 10 ? Math.round(mi) : mi.toFixed(1)).toString().replace(".", ",")} mi`;
+  }
+  if (numero >= 1000) return `${Math.round(numero / 1000)} mil`;
+  return String(numero);
 }
 
 const estado = {
@@ -85,6 +117,7 @@ const estado = {
   canais: [],
   series: [],
   pendentes: [], // canais com página por virar: [{ canal, pagina }]
+  limiteEmAlta: Infinity, // views a partir das quais a novela leva "EM ALTA"
   favoritos: [],
   progresso: {},
   filtro: "todos",
@@ -414,6 +447,7 @@ function cartaoDeSerie(serie) {
         ? el("span", { classe: "cartao-eps", texto: duracao(serie.segundos) })
         : null,
     el("span", { classe: "cartao-nome", texto: serie.titulo }),
+    serie.views ? el("span", { classe: "cartao-views" }, [iconePlay(), emMilhares(serie.views)]) : null,
     play,
     visto && visto.total
       ? el("i", {
@@ -423,9 +457,12 @@ function cartaoDeSerie(serie) {
       : null
   ]);
 
-  // Só o cartaz: o nome do canal não entra na banca. Quem publicou aparece
-  // no player, que é onde a informação importa.
-  const cartao = el("button", { classe: "cartao", type: "button", "aria-label": serie.titulo }, [capa]);
+  // Embaixo do cartaz vai o gênero, não o canal: é o que ajuda a escolher.
+  const genero = categoriasDa(serie)[0] || "";
+  const cartao = el("button", { classe: "cartao", type: "button", "aria-label": serie.titulo }, [
+    capa,
+    genero ? el("span", { classe: "cartao-genero", texto: genero }) : null
+  ]);
   cartao.addEventListener("click", () => {
     // Novela de um vídeo só não tem lista de episódios para mostrar: o toque
     // no cartaz já começa a novela.
@@ -506,7 +543,23 @@ function desenharContinuar() {
   }
 }
 
+/** Onde começa o topo do acervo: daí para cima, a novela leva "EM ALTA". */
+function calcularLimiteEmAlta() {
+  const vistas = estado.series
+    .map((s) => s.views || 0)
+    .filter((v) => v > 0)
+    .sort((a, b) => a - b);
+
+  if (vistas.length < 10) {
+    estado.limiteEmAlta = Infinity;
+    return;
+  }
+  const corte = vistas[Math.floor(vistas.length * EM_ALTA_FATIA)];
+  estado.limiteEmAlta = Math.max(corte, EM_ALTA_PISO);
+}
+
 function desenharInicio() {
+  calcularLimiteEmAlta();
   desenharFiltros();
   desenharContinuar();
 
@@ -657,6 +710,16 @@ async function tocar(playlistId, indice) {
   $("player-serie").textContent = umVideoSo
     ? atual.serie.canal || ""
     : `${atual.serie.titulo} · Ep. ${indice + 1}`;
+
+  // A ficha: quantos viram, quantos curtiram e do que se trata.
+  const views = ep.views || atual.serie.views;
+  const curtidas = ep.curtidas || atual.serie.curtidas;
+  $("player-views").textContent = views ? `▶ ${emMilhares(views)}` : "";
+  $("player-curtidas").textContent = curtidas ? `♥ ${emMilhares(curtidas)}` : "";
+
+  const sinopse = $("player-sinopse");
+  sinopse.textContent = ep.descricao || atual.serie.descricao || "";
+  sinopse.removeAttribute("data-aberta");
   $("player-contador").textContent = umVideoSo ? "" : `${indice + 1} de ${atual.episodios.length}`;
   $("player-navegacao").hidden = umVideoSo;
   document.body.dataset.navegacao = umVideoSo ? "nao" : "sim";
@@ -868,8 +931,11 @@ async function abrirSerie(playlistId) {
         {
           video,
           titulo: serieDeUm.titulo,
+          descricao: serieDeUm.descricao || "",
           capa: serieDeUm.capa,
           segundos: serieDeUm.segundos || 0,
+          views: serieDeUm.views || 0,
+          curtidas: serieDeUm.curtidas || 0,
           posicao: 0
         }
       ],
@@ -1050,6 +1116,15 @@ function ligarEventos() {
   });
 
   $("botao-play").addEventListener("click", alternarPlay);
+
+  // A sinopse abre e fecha no toque, sem tirar a pessoa do vídeo.
+  $("player-sinopse").addEventListener("click", (evento) => {
+    const node = evento.currentTarget;
+    if (node.dataset.aberta === "sim") node.removeAttribute("data-aberta");
+    else node.dataset.aberta = "sim";
+    mostrarControles(true);
+  });
+
   $("botao-voltar10").addEventListener("click", () => pular(-10));
   $("botao-frente10").addEventListener("click", () => pular(10));
 

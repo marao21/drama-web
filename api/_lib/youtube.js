@@ -214,17 +214,23 @@ function tempoDoMeio(itens) {
   return tempos[Math.floor(tempos.length / 2)];
 }
 
+/** Transforma o feed de vídeos do canal em novelas de um vídeo só. */
 function daFeedParaNovelas(feed, canalId) {
   return {
     series: feed.episodios.map((ep) => ({
+      // O prefixo deixa o resto do app saber, só de olhar o identificador,
+      // que essa novela é um vídeo só.
       playlist: `vid:${ep.video}`,
       tipo: "video",
       video: ep.video,
       titulo: ep.titulo,
-      descricao: "",
+      descricao: ep.descricao,
       capa: ep.capa,
       episodios: 0,
       segundos: ep.segundos,
+      views: ep.views,
+      curtidas: ep.curtidas,
+      publicado: ep.publicado,
       canal: ep.canal,
       canalId
     })),
@@ -258,25 +264,7 @@ async function playlistsComoNovelas(canalId, chave, pagina) {
 /** Os vídeos do canal, cada um virando uma novela de um vídeo só. */
 async function novelasDeVideoAvulso(canalId, chave, uploads, pagina) {
   if (!uploads) return { series: [], proxima: null };
-
-  const feed = await episodiosDaPlaylist(uploads, chave, pagina);
-  return {
-    series: feed.episodios.map((ep) => ({
-      // O prefixo deixa o resto do app saber, só de olhar o identificador,
-      // que essa novela é um vídeo só.
-      playlist: `vid:${ep.video}`,
-      tipo: "video",
-      video: ep.video,
-      titulo: ep.titulo,
-      descricao: "",
-      capa: ep.capa,
-      episodios: 0,
-      segundos: ep.segundos,
-      canal: ep.canal,
-      canalId
-    })),
-    proxima: feed.proxima ? `vid:${feed.proxima}` : null
-  };
+  return daFeedParaNovelas(await episodiosDaPlaylist(uploads, chave, pagina), canalId);
 }
 
 /** Os episódios de uma playlist, já com a duração de cada um. */
@@ -295,25 +283,45 @@ async function episodiosDaPlaylist(playlistId, chave, pagina) {
     .map((item) => ({
       video: item.contentDetails.videoId,
       titulo: item.snippet.title,
+      descricao: item.snippet.description || "",
       capa: melhorCapa(item.snippet.thumbnails),
       posicao: item.snippet.position,
       canal: item.snippet.videoOwnerChannelTitle || item.snippet.channelTitle,
       publicado: item.contentDetails.videoPublishedAt || item.snippet.publishedAt,
-      segundos: 0
+      segundos: 0,
+      views: 0,
+      curtidas: 0
     }));
 
-  // Uma chamada só traz a duração de até 50 vídeos — custa 1 unidade de cota.
+  // Uma chamada só traz duração e números de até 50 vídeos, e custa 1 unidade
+  // de cota — a mesma que custaria só a duração.
   if (itens.length) {
     try {
       const detalhes = await pedir(
         "videos",
-        { part: "contentDetails", id: itens.map((i) => i.video).join(",") },
+        { part: "contentDetails,statistics", id: itens.map((i) => i.video).join(",") },
         chave
       );
-      const porId = new Map((detalhes.items || []).map((v) => [v.id, duracaoEmSegundos(v.contentDetails.duration)]));
-      for (const item of itens) item.segundos = porId.get(item.video) || 0;
+      const porId = new Map(
+        (detalhes.items || []).map((v) => [
+          v.id,
+          {
+            segundos: duracaoEmSegundos(v.contentDetails.duration),
+            views: Number((v.statistics && v.statistics.viewCount) || 0),
+            // O canal pode esconder as curtidas; aí o campo simplesmente não vem.
+            curtidas: Number((v.statistics && v.statistics.likeCount) || 0)
+          }
+        ])
+      );
+      for (const item of itens) {
+        const d = porId.get(item.video);
+        if (!d) continue;
+        item.segundos = d.segundos;
+        item.views = d.views;
+        item.curtidas = d.curtidas;
+      }
     } catch (err) {
-      // Sem a duração o app funciona igual; não vale derrubar a tela por isso.
+      // Sem esses números o app funciona igual; não vale derrubar a tela.
     }
   }
 

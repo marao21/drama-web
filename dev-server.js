@@ -50,6 +50,20 @@ const MIME = {
   ".ico": "image/x-icon"
 };
 
+/**
+ * Esquece tudo que mora em api/, não só o arquivo da função.
+ *
+ * Recarregar só o handler não adianta: ele faz require das bibliotecas em
+ * api/_lib, e essas voltariam do cache do Node, velhas. Limpando a pasta
+ * inteira, editar uma biblioteca vale no pedido seguinte, sem reiniciar.
+ */
+function esquecerApi() {
+  const pasta = path.join(ROOT, "api");
+  for (const caminho of Object.keys(require.cache)) {
+    if (caminho.startsWith(pasta)) delete require.cache[caminho];
+  }
+}
+
 function enviarJson(res, status, corpo) {
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -90,7 +104,7 @@ const server = http.createServer(async (req, res) => {
     req.query = Object.fromEntries(parsed.searchParams.entries());
     enfeitar(res);
     try {
-      delete require.cache[require.resolve(arquivo)];
+      esquecerApi();
       await require(arquivo)(req, res);
     } catch (err) {
       console.error(`[api/${nome}]`, err);
