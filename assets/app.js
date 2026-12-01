@@ -16,7 +16,8 @@ const GUARDA = {
   canais: "drama.canais",
   series: "drama.series",
   progresso: "drama.progresso",
-  favoritos: "drama.favoritos"
+  favoritos: "drama.favoritos",
+  curtidas: "drama.curtidas"
 };
 
 const CACHE_SERIES_MS = 60 * 60 * 1000;
@@ -119,6 +120,8 @@ const estado = {
   pendentes: [], // canais com página por virar: [{ canal, pagina }]
   limiteEmAlta: Infinity, // views a partir das quais a novela leva "EM ALTA"
   favoritos: [],
+  curtidas: {}, // as curtidas desta pessoa, por vídeo
+  curtindo: null, // { video, base } do que está tocando agora
   progresso: {},
   filtro: "todos",
   busca: "",
@@ -154,6 +157,7 @@ function carregarEstado() {
   estado.chave = ler(GUARDA.chave, "") || "";
   estado.canais = ler(GUARDA.canais, []) || [];
   estado.favoritos = ler(GUARDA.favoritos, []) || [];
+  estado.curtidas = ler(GUARDA.curtidas, {}) || {};
   estado.progresso = ler(GUARDA.progresso, {}) || {};
 }
 
@@ -695,6 +699,63 @@ function carregarApiDoPlayer() {
   return apiDoPlayer;
 }
 
+/**
+ * Desenha o coração: o número que veio do YouTube mais a curtida desta pessoa.
+ *
+ * A curtida é nossa e fica no aparelho. Mandar a curtida para o YouTube
+ * exigiria o login da conta Google de cada um, e o app não pede isso a
+ * ninguém: aqui o coração conta para quem está assistindo.
+ */
+function pintarCurtida(pulando) {
+  const atual = estado.curtindo;
+  const lado = $("player-lado-curtidas");
+  if (!atual) {
+    lado.hidden = true;
+    return;
+  }
+
+  const meu = !!estado.curtidas[atual.video];
+  lado.hidden = false;
+  lado.dataset.curtido = meu ? "sim" : "nao";
+  lado.setAttribute("aria-pressed", meu ? "true" : "false");
+  lado.setAttribute("aria-label", meu ? "Descurtir" : "Curtir");
+  $("player-curtidas").textContent = emMilhares(atual.base + (meu ? 1 : 0));
+
+  if (!pulando) return;
+  // O pulinho só acontece quando a pessoa toca: redesenhar não pula.
+  lado.dataset.pulo = "sim";
+  setTimeout(() => delete lado.dataset.pulo, 320);
+}
+
+/** Liga e desliga a curtida do vídeo que está tocando. */
+function curtir() {
+  const atual = estado.curtindo;
+  if (!atual) return;
+
+  if (estado.curtidas[atual.video]) delete estado.curtidas[atual.video];
+  else estado.curtidas[atual.video] = Date.now();
+
+  gravar(GUARDA.curtidas, estado.curtidas);
+  pintarCurtida(true);
+  mostrarControles();
+}
+
+/**
+ * Desliga a legenda do YouTube, que vem ligada quando a pessoa deixou isso
+ * marcado na conta dela. cc_load_policy sozinho não basta: o módulo precisa
+ * ser descarregado depois que o player carrega cada vídeo.
+ */
+function desligarLegenda(p) {
+  if (!p || !p.unloadModule) return;
+  for (const modulo of ["captions", "cc"]) {
+    try {
+      p.unloadModule(modulo);
+    } catch (e) {
+      /* o módulo pode nem estar carregado: tudo bem */
+    }
+  }
+}
+
 async function tocar(playlistId, indice) {
   const atual = estado.serieAtual;
   if (!atual || atual.serie.playlist !== playlistId) return;
@@ -716,9 +777,10 @@ async function tocar(playlistId, indice) {
   const curtidas = ep.curtidas || atual.serie.curtidas;
   // O ícone já diz o que é o número, então aqui só vai o número.
   $("player-views").textContent = views ? emMilhares(views) : "";
-  $("player-curtidas").textContent = curtidas ? emMilhares(curtidas) : "";
   $("player-lado-views").hidden = !views;
-  $("player-lado-curtidas").hidden = !curtidas;
+
+  estado.curtindo = { video: ep.video, base: curtidas || 0 };
+  pintarCurtida();
 
   const sinopse = $("player-sinopse");
   sinopse.textContent = ep.descricao || atual.serie.descricao || "";
@@ -752,6 +814,7 @@ async function tocar(playlistId, indice) {
 
   if (estado.player && estado.player.loadVideoById) {
     estado.player.loadVideoById(ep.video);
+    desligarLegenda(estado.player);
     return;
   }
 
@@ -766,13 +829,17 @@ async function tocar(playlistId, indice) {
       // Sem as anotações e cartões que o canal põe por cima do vídeo.
       iv_load_policy: 3,
       disablekb: 1,
+      // Sem legenda: nem a do canal, nem a automática.
+      cc_load_policy: 0,
       origin: location.origin
     },
     events: {
-      onReady: () => {
+      onReady: (evento) => {
+        desligarLegenda(evento.target);
         pintarTempos();
         mostrarControles();
       },
+      onApiChange: (evento) => desligarLegenda(evento.target),
       onStateChange: (evento) => aoMudarOEstado(evento, YT),
       onError: () => {
         mostrarAviso("aviso-serie", "Esse episódio não pode ser tocado fora do YouTube.", "erro");
@@ -791,6 +858,8 @@ function aoMudarOEstado(evento, YT) {
   botao.querySelector("path").setAttribute("d", tocando ? "M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" : "M8 5l11 7-11 7z");
 
   if (tocando) {
+    // O módulo de legenda só existe depois que o vídeo começa a correr.
+    desligarLegenda(estado.player);
     ligarRelogio();
     esconderControlesDepois();
   } else {
@@ -1127,6 +1196,8 @@ function ligarEventos() {
     else node.dataset.aberta = "sim";
     mostrarControles(true);
   });
+
+  $("player-lado-curtidas").addEventListener("click", curtir);
 
   $("botao-voltar10").addEventListener("click", () => pular(-10));
   $("botao-frente10").addEventListener("click", () => pular(10));
