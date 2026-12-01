@@ -1,4 +1,4 @@
-# drama-web
+# MovDrama
 
 App de novelinhas de drama em episódios curtos: capas em grade, tela da novela
 com a lista de episódios e play que emenda um episódio no outro.

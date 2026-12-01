@@ -507,10 +507,12 @@ function desenharTop() {
 
     const cartao = el("button", { classe: "top-cartao", type: "button", "aria-label": `${posicao + 1}. ${serie.titulo}` }, [
       el("span", { classe: "top-numero", texto: String(posicao + 1), "aria-hidden": "true" }),
-      // Aqui o cartaz vai limpo: o número já é a informação da faixa, e o
-      // nome sobreposto deixaria a fileira ilegível.
+      // Sem o nome sobreposto, que deixaria a fileira ilegível, mas com as
+      // visualizações: é o que explica por que a novela está nessa posição.
       el("span", { classe: "top-capa" }, [
         serie.capa ? el("img", { src: serie.capa, alt: "", loading: "lazy" }) : null,
+        el("span", { classe: "cartao-brilho" }),
+        serie.views ? el("span", { classe: "cartao-views" }, [iconePlay(), emMilhares(serie.views)]) : null,
         visto && visto.total
           ? el("i", { classe: "cartao-progresso", style: `width:${(fracaoVista(visto) * 100).toFixed(1)}%` })
           : null

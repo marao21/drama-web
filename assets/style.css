@@ -313,6 +313,9 @@ body[data-tela="canais"] .busca {
   border: 0;
   padding: 0 0 0 34px;
   background: transparent;
+  /* <button> herda a cor do sistema, que é preta: sem isto, a contagem de
+     visualizações some no cartaz escuro. */
+  color: var(--texto);
   cursor: pointer;
 }
 
