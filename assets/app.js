@@ -215,21 +215,69 @@ function duracao(segundos) {
 
 /* --------------------------------------------------------------------- api */
 
-async function api(params) {
-  const q = new URLSearchParams(params);
+/**
+ * O app tem dois jeitos de buscar novela, e escolhe sozinho.
+ *
+ * Na web há um servidor atrás, e é ele quem fala com o YouTube: a chave fica
+ * lá e não passa pelo navegador de ninguém.
+ *
+ * Dentro do APK não há servidor nenhum — o app é inteiro o aparelho. Aí ele
+ * mesmo chama o YouTube, com a chave que veio embutida. Por isso essa chave
+ * precisa estar restrita ao pacote e à assinatura do app no console do
+ * Google: embutida, ela é extraível, e a restrição é o que impede alguém de
+ * usá-la fora do MovDrama.
+ */
+const SOZINHO = typeof window !== "undefined" && !!window.CHAVES && !!window.YouTube;
 
+async function api(params) {
   esperando(true);
   try {
-    const res = await fetch(`/api/dramas?${q.toString()}`);
-    const corpo = await res.json().catch(() => null);
-    if (!res.ok) {
-      const err = new Error((corpo && corpo.erro) || "O servidor não respondeu direito.");
-      err.codigo = (corpo && corpo.codigo) || "erro";
-      throw err;
-    }
-    return corpo;
+    return SOZINHO ? await apiLocal(params) : await apiDoServidor(params);
   } finally {
     esperando(false);
+  }
+}
+
+async function apiDoServidor(params) {
+  const q = new URLSearchParams(params);
+  const res = await fetch(`/api/dramas?${q.toString()}`);
+  const corpo = await res.json().catch(() => null);
+  if (!res.ok) {
+    const err = new Error((corpo && corpo.erro) || "O servidor não respondeu direito.");
+    err.codigo = (corpo && corpo.codigo) || "erro";
+    throw err;
+  }
+  return corpo;
+}
+
+/** As mesmas ações de api/dramas.js, feitas aqui dentro. */
+async function apiLocal(q) {
+  const yt = window.YouTube;
+  const chave = window.CHAVES.youtube;
+
+  switch (q.acao) {
+    case "canais":
+      return { canais: window.CANAIS, nuvem: window.CHAVES.nuvem || null };
+
+    case "canal": {
+      const achado = await yt.acharCanal(q.ref, chave);
+      if (achado.playlistSolta) {
+        return { tipo: "playlist", serie: await yt.umaPlaylist(achado.playlistSolta, chave) };
+      }
+      return { tipo: "canal", canal: achado };
+    }
+
+    case "series":
+      return yt.seriesDoCanal(q.canal, chave, q.pagina, q.uploads);
+
+    case "playlist":
+      return { serie: await yt.umaPlaylist(q.id, chave) };
+
+    case "episodios":
+      return yt.episodiosDaPlaylist(q.playlist, chave, q.pagina);
+
+    default:
+      throw new Error("Ação desconhecida.");
   }
 }
 

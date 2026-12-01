@@ -1,13 +1,11 @@
 {
   "appId": "com.movdrama.app",
   "appName": "MovDrama",
-  "webDir": "app-casca",
+  "webDir": "app-nativo",
   "android": {
-    "allowMixedContent": true
+    "allowMixedContent": false
   },
   "server": {
-    "url": "http://192.168.1.15:3100",
-    "androidScheme": "https",
-    "cleartext": true
+    "androidScheme": "https"
   }
 }
