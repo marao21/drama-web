@@ -990,6 +990,28 @@ body[data-tela="canais"] .topo-acao {
   overflow: hidden;
 }
 
+/* A troca de capítulo entra deslizando: é a página virando. O sentido segue
+   o gesto — para cima no próximo, para baixo no anterior. */
+@keyframes pagina-sobe {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes pagina-desce {
+  from {
+    transform: translateY(-100%);
+  }
+}
+
+.player-moldura[data-passando="cima"] {
+  animation: pagina-sobe 0.3s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+.player-moldura[data-passando="baixo"] {
+  animation: pagina-desce 0.3s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
 .player-moldura iframe,
 .player-moldura > div {
   width: 100%;
@@ -1241,70 +1263,6 @@ button.player-lado {
   color: #d6d6e2;
   font-size: 0.74rem;
   font-variant-numeric: tabular-nums;
-}
-
-.player-botoes {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 26px;
-  padding: 8px 0 2px;
-}
-
-.player-redondo,
-.player-grande {
-  position: relative;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: #fff;
-  cursor: pointer;
-}
-
-.player-redondo {
-  width: 44px;
-  height: 44px;
-}
-
-.player-redondo svg {
-  width: 26px;
-  height: 26px;
-}
-
-/* O "10" dentro da seta de avançar e voltar. */
-.player-redondo small {
-  position: absolute;
-  top: 55%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  font-size: 0.56rem;
-  font-weight: 800;
-}
-
-.player-grande {
-  width: 60px;
-  height: 60px;
-  background: var(--acento);
-  box-shadow: 0 6px 20px rgba(255, 46, 99, 0.45);
-}
-
-.player-grande svg {
-  width: 26px;
-  height: 26px;
-  margin-left: 3px;
-  fill: #fff;
-  stroke: none;
-}
-
-.player-grande[data-estado="tocando"] svg {
-  margin-left: 0;
-}
-
-.player-redondo:active,
-.player-grande:active {
-  transform: scale(0.93);
 }
 
 /* ---------- a fila de episódios ---------- */

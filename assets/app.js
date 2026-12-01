@@ -974,6 +974,26 @@ function desligarLegenda(p) {
   }
 }
 
+/**
+ * A passagem de página entre capítulos.
+ *
+ * Um capítulo que troca sem aviso parece travamento: o mesmo vídeo continua
+ * e só o conteúdo muda. A imagem entrando por baixo (ou por cima, quando se
+ * volta) diz que virou a página, como nos apps de vídeo curto.
+ */
+function passarPagina(sentido) {
+  const moldura = document.querySelector(".player-moldura");
+  if (!moldura) return;
+  moldura.removeAttribute("data-passando");
+  // Um quadro de folga: sem isso o navegador não reinicia a animação quando
+  // a troca vem logo depois da outra.
+  requestAnimationFrame(() => {
+    moldura.dataset.passando = sentido;
+  });
+  clearTimeout(estado.pagina);
+  estado.pagina = setTimeout(() => moldura.removeAttribute("data-passando"), 400);
+}
+
 /** O vídeo e o segundo exatos em que o capítulo da vez deve estar. */
 function pontoDoCapituloAtual() {
   const atual = estado.serieAtual;
@@ -1144,10 +1164,7 @@ async function tocar(playlistId, indice) {
 
 function aoMudarOEstado(evento, YT) {
   const tocando = evento.data === YT.PlayerState.PLAYING;
-  const botao = $("botao-play");
-  botao.dataset.estado = tocando ? "tocando" : "parado";
-  botao.setAttribute("aria-label", tocando ? "Pausar" : "Tocar");
-  botao.querySelector("path").setAttribute("d", tocando ? "M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" : "M8 5l11 7-11 7z");
+  $("player-toque").setAttribute("aria-label", tocando ? "Pausar" : "Tocar");
 
   if (tocando) {
     // O módulo de legenda só existe depois que o vídeo começa a correr.
@@ -1339,6 +1356,9 @@ function irPara(passo) {
   const proximo = estado.tocando.indice + passo;
   const atual = estado.serieAtual;
   if (!atual || proximo < 0 || proximo >= atual.episodios.length) return;
+  // A página vira na hora do gesto. Esperar a rota carregar o capítulo
+  // deixaria o deslize chegando depois do dedo, e aí ele não explica nada.
+  passarPagina(passo > 0 ? "cima" : "baixo");
   verNovela(`#/ver/${estado.tocando.playlist}/${proximo}`);
 }
 
@@ -1411,6 +1431,7 @@ function desenharFolhaDeEpisodios() {
     if (i === agora) botao.dataset.agora = "sim";
     botao.addEventListener("click", () => {
       fecharFolhaDeEpisodios();
+      if (i !== agora) passarPagina(i > agora ? "cima" : "baixo");
       verNovela(`#/ver/${atual.serie.playlist}/${i}`);
     });
     grade.appendChild(botao);
@@ -1723,17 +1744,13 @@ function ligarEventos() {
       estado.arrastouEpisodio = false;
       return;
     }
-    const escondidos = $("player-controles").dataset.escondido === "sim";
-    if (escondidos) mostrarControles();
-    else esconderControles();
+    alternarPlay();
+    // Qualquer toque traz de volta a faixa dos episódios e os tempos: é por
+    // ela que se vê em que capítulo a novela está.
+    mostrarControles();
   });
 
-  $("botao-play").addEventListener("click", alternarPlay);
-
   $("player-lado-curtidas").addEventListener("click", curtir);
-
-  $("botao-voltar10").addEventListener("click", () => pular(-10));
-  $("botao-frente10").addEventListener("click", () => pular(10));
 
   const linha = $("player-linha");
   const pegarBarra = () => {
