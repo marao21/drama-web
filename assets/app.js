@@ -259,22 +259,10 @@ async function carregarSeries(forcar) {
     }
 
     try {
-      const resposta = await api({ acao: "series", canal: item.id });
+      // O uploads vai junto: é dele que saem as novelas quando o canal não
+      // tem playlist nenhuma e publica cada novela num vídeo só.
+      const resposta = await api({ acao: "series", canal: item.id, uploads: item.uploads || "" });
       for (const serie of resposta.series) juntas.push(serie);
-
-      // Canal que publica episódio solto, sem playlist: a pasta de uploads
-      // vira uma novela só, para o conteúdo não ficar invisível.
-      if (!resposta.series.length && item.uploads) {
-        juntas.push({
-          playlist: item.uploads,
-          titulo: `Últimos vídeos — ${item.nome}`,
-          capa: item.foto,
-          episodios: 0,
-          canal: item.nome,
-          canalId: item.id,
-          descricao: ""
-        });
-      }
     } catch (err) {
       problemas.push(`${item.nome}: ${err.message}`);
       if (err.codigo === "cota" || err.codigo === "sem_chave" || err.codigo === "chave_invalida") break;
@@ -316,6 +304,7 @@ function iconePlay() {
 function cartaoDeSerie(serie) {
   const visto = estado.progresso[serie.playlist];
   const marca = marcaDa(serie);
+  const umVideoSo = serie.tipo === "video";
 
   const play = el("span", {
     classe: "cartao-play",
@@ -339,7 +328,13 @@ function cartaoDeSerie(serie) {
     el("img", { src: serie.capa || "assets/icon-512.png", alt: "", loading: "lazy" }),
     el("span", { classe: "cartao-brilho" }),
     marca ? el("span", { classe: "cartao-marca", texto: marca.texto, "data-cor": marca.cor }) : null,
-    serie.episodios ? el("span", { classe: "cartao-eps", texto: `${serie.episodios} ep.` }) : null,
+    // Novela em capítulos mostra quantos; novela de um vídeo só mostra quanto
+    // tempo dura, que é a informação que importa antes de começar.
+    serie.episodios
+      ? el("span", { classe: "cartao-eps", texto: `${serie.episodios} ep.` })
+      : serie.segundos
+        ? el("span", { classe: "cartao-eps", texto: duracao(serie.segundos) })
+        : null,
     el("span", { classe: "cartao-nome", texto: serie.titulo }),
     play,
     visto && visto.total
@@ -355,7 +350,9 @@ function cartaoDeSerie(serie) {
     el("span", { classe: "cartao-canal", texto: serie.canal || "" })
   ]);
   cartao.addEventListener("click", () => {
-    location.hash = `#/serie/${serie.playlist}`;
+    // Novela de um vídeo só não tem lista de episódios para mostrar: o toque
+    // no cartaz já começa a novela.
+    location.hash = umVideoSo ? `#/ver/${serie.playlist}/0` : `#/serie/${serie.playlist}`;
   });
   return cartao;
 }
@@ -566,9 +563,14 @@ async function tocar(playlistId, indice) {
 
   estado.tocando = { playlist: playlistId, indice };
 
+  const umVideoSo = atual.episodios.length === 1;
+
   $("player-titulo").textContent = ep.titulo;
-  $("player-serie").textContent = `${atual.serie.titulo} · Ep. ${indice + 1}`;
-  $("player-contador").textContent = `${indice + 1} de ${atual.episodios.length}`;
+  $("player-serie").textContent = umVideoSo
+    ? atual.serie.canal || ""
+    : `${atual.serie.titulo} · Ep. ${indice + 1}`;
+  $("player-contador").textContent = umVideoSo ? "" : `${indice + 1} de ${atual.episodios.length}`;
+  $("player-navegacao").hidden = umVideoSo;
   $("botao-anterior").disabled = indice === 0;
   $("botao-proximo").disabled = indice >= atual.episodios.length - 1;
 
@@ -651,6 +653,35 @@ function mostrarTela(nome) {
 async function abrirSerie(playlistId) {
   if (estado.serieAtual && estado.serieAtual.serie.playlist === playlistId) return;
 
+  // Novela de um vídeo só: a fila tem um item, e ele já está no catálogo.
+  if (playlistId.startsWith("vid:")) {
+    const video = playlistId.slice(4);
+    const achada = estado.series.find((s) => s.playlist === playlistId);
+    const serieDeUm = achada || {
+      playlist: playlistId,
+      tipo: "video",
+      video,
+      titulo: "Novela",
+      capa: `https://i.ytimg.com/vi/${video}/hqdefault.jpg`,
+      canal: "",
+      descricao: ""
+    };
+    estado.serieAtual = {
+      serie: serieDeUm,
+      episodios: [
+        {
+          video,
+          titulo: serieDeUm.titulo,
+          capa: serieDeUm.capa,
+          segundos: serieDeUm.segundos || 0,
+          posicao: 0
+        }
+      ],
+      proxima: null
+    };
+    return;
+  }
+
   let serie = estado.series.find((s) => s.playlist === playlistId);
   if (!serie) {
     const resposta = await api({ acao: "playlist", id: playlistId });
@@ -676,6 +707,10 @@ async function aplicarRota() {
       mostrarTela("canais");
       return;
     }
+
+    // Link direto para uma novela precisa do catálogo na mão, senão o título
+    // e a capa chegam vazios.
+    if (partes.length && !estado.series.length) await carregarSeries(false);
 
     if (partes[0] === "serie" && partes[1]) {
       await abrirSerie(partes[1]);

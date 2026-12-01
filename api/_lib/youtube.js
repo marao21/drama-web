@@ -161,23 +161,60 @@ async function acharCanal(bruto, chave) {
   };
 }
 
-/** As playlists do canal: cada uma é uma novela, e a capa dela é o cartaz. */
-async function seriesDoCanal(canalId, chave, pagina) {
+/**
+ * As novelas de um canal.
+ *
+ * Existem dois feitios de canal de novelinha, e o app precisa dos dois:
+ *
+ *   - por playlist: cada playlist é uma novela e cada vídeo dela é um
+ *     episódio. É o formato de quem publica em capítulos;
+ *   - por vídeo avulso: o canal não tem playlist nenhuma e cada vídeo já é a
+ *     novela inteira, de uma hora ou mais, montada num arquivo só.
+ *
+ * Quem decide é o próprio canal: se não há playlist, cada upload vira uma
+ * novela de um vídeo só.
+ */
+async function seriesDoCanal(canalId, chave, pagina, uploads) {
   const params = { part: "snippet,contentDetails", channelId: canalId, maxResults: "50" };
   if (pagina) params.pageToken = pagina;
 
   const corpo = await pedir("playlists", params, chave);
-  const series = (corpo.items || []).map((item) => ({
-    playlist: item.id,
-    titulo: item.snippet.title,
-    descricao: item.snippet.description || "",
-    capa: melhorCapa(item.snippet.thumbnails),
-    episodios: (item.contentDetails && item.contentDetails.itemCount) || 0,
-    canal: item.snippet.channelTitle,
-    canalId: item.snippet.channelId
-  }));
+  const series = (corpo.items || [])
+    .map((item) => ({
+      playlist: item.id,
+      tipo: "playlist",
+      titulo: item.snippet.title,
+      descricao: item.snippet.description || "",
+      capa: melhorCapa(item.snippet.thumbnails),
+      episodios: (item.contentDetails && item.contentDetails.itemCount) || 0,
+      canal: item.snippet.channelTitle,
+      canalId: item.snippet.channelId
+    }))
+    .filter((s) => s.episodios > 0);
 
-  return { series: series.filter((s) => s.episodios > 0), proxima: corpo.nextPageToken || null };
+  if (series.length) return { series, proxima: corpo.nextPageToken || null };
+
+  // Canal sem playlist: cada vídeo é uma novela fechada.
+  if (!uploads) return { series: [], proxima: null };
+
+  const feed = await episodiosDaPlaylist(uploads, chave, pagina);
+  return {
+    series: feed.episodios.map((ep) => ({
+      // O prefixo deixa o resto do app saber, só de olhar o identificador,
+      // que essa novela é um vídeo só.
+      playlist: `vid:${ep.video}`,
+      tipo: "video",
+      video: ep.video,
+      titulo: ep.titulo,
+      descricao: "",
+      capa: ep.capa,
+      episodios: 0,
+      segundos: ep.segundos,
+      canal: ep.canal,
+      canalId
+    })),
+    proxima: feed.proxima
+  };
 }
 
 /** Os episódios de uma playlist, já com a duração de cada um. */

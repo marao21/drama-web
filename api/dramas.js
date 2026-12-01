@@ -48,7 +48,7 @@ module.exports = async function handler(req, res) {
 
       case "series": {
         if (!q.canal) throw yt.falha(400, "Diga de qual canal.", "sem_canal");
-        corpo = await yt.seriesDoCanal(q.canal, chave, q.pagina);
+        corpo = await yt.seriesDoCanal(q.canal, chave, q.pagina, q.uploads);
         break;
       }
 
