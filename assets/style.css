@@ -981,7 +981,10 @@ body[data-tela="player"] .rodape {
   gap: 12px;
   align-items: center;
   padding: 10px 12px;
-  padding-top: calc(10px + env(safe-area-inset-top));
+  /* Desce abaixo do relógio e da bateria do celular. O env() cobre o entalhe
+     onde o sistema informa; onde ele vem zerado — e na webview do APK vem —,
+     sobra a folga fixa, senão a seta de voltar encosta no topo da tela. */
+  padding-top: calc(26px + env(safe-area-inset-top));
   background: linear-gradient(180deg, rgba(0, 0, 0, 0.8), transparent);
   pointer-events: none;
   transition: opacity 0.25s ease;
