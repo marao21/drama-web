@@ -132,13 +132,24 @@
         </div>
         <!-- Os controles do app, no lugar dos do YouTube. -->
         <div class="player-controles" id="player-controles">
-          <!-- Ficha da novela: nome, números e sinopse, como nos apps do gênero. -->
+          <!-- Os números ficam numa coluna à direita, como nos apps de vídeo
+               curto: assim não disputam a linha com o nome da novela. -->
+          <div class="player-lateral">
+            <span class="player-lado" id="player-lado-views">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z" /></svg>
+              <b id="player-views"></b>
+            </span>
+            <span class="player-lado" id="player-lado-curtidas">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 20.3l-1.4-1.3C5.9 14.9 3 12.3 3 9.1 3 6.5 5 4.5 7.6 4.5c1.5 0 2.9.7 3.8 1.8l.6.8.6-.8c.9-1.1 2.3-1.8 3.8-1.8C19 4.5 21 6.5 21 9.1c0 3.2-2.9 5.8-7.6 9.9l-1.4 1.3z" />
+              </svg>
+              <b id="player-curtidas"></b>
+            </span>
+          </div>
+
+          <!-- Ficha da novela: nome e sinopse, como nos apps do gênero. -->
           <div class="player-ficha">
             <strong class="player-nome" id="player-titulo"></strong>
-            <div class="player-numeros">
-              <span class="player-numero" id="player-views"></span>
-              <span class="player-numero" id="player-curtidas"></span>
-            </div>
             <p class="player-sinopse" id="player-sinopse"></p>
           </div>
 

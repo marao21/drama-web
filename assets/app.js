@@ -714,8 +714,11 @@ async function tocar(playlistId, indice) {
   // A ficha: quantos viram, quantos curtiram e do que se trata.
   const views = ep.views || atual.serie.views;
   const curtidas = ep.curtidas || atual.serie.curtidas;
-  $("player-views").textContent = views ? `▶ ${emMilhares(views)}` : "";
-  $("player-curtidas").textContent = curtidas ? `♥ ${emMilhares(curtidas)}` : "";
+  // O ícone já diz o que é o número, então aqui só vai o número.
+  $("player-views").textContent = views ? emMilhares(views) : "";
+  $("player-curtidas").textContent = curtidas ? emMilhares(curtidas) : "";
+  $("player-lado-views").hidden = !views;
+  $("player-lado-curtidas").hidden = !curtidas;
 
   const sinopse = $("player-sinopse");
   sinopse.textContent = ep.descricao || atual.serie.descricao || "";
