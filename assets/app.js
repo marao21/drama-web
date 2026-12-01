@@ -227,6 +227,38 @@ async function adicionarCanal(ref) {
   localStorage.removeItem(GUARDA.series);
 }
 
+/**
+ * Adiciona vários canais de uma vez.
+ *
+ * Num aparelho novo, montar a banca canal por canal é trabalhoso. Colando a
+ * lista inteira — separada por espaço, vírgula ou quebra de linha — a banca
+ * nasce pronta.
+ */
+async function adicionarVarios(texto) {
+  const refs = String(texto || "")
+    .split(/[\s,;]+/)
+    .map((r) => r.trim())
+    .filter(Boolean);
+
+  if (!refs.length) throw new Error("Cole o endereço de um canal ou de uma playlist.");
+
+  const entraram = [];
+  const falharam = [];
+
+  for (const ref of refs) {
+    try {
+      await adicionarCanal(ref);
+      entraram.push(ref);
+    } catch (err) {
+      falharam.push(`${ref}: ${err.message}`);
+    }
+  }
+
+  // Só é erro de verdade quando nenhum entrou.
+  if (!entraram.length) throw new Error(falharam.join(" · "));
+  return { entraram, falharam };
+}
+
 function tirarCanal(chaveDoItem) {
   estado.canais = estado.canais.filter((c) => (c.id || c.playlist) !== chaveDoItem);
   gravar(GUARDA.canais, estado.canais);
@@ -391,10 +423,9 @@ function cartaoDeSerie(serie) {
       : null
   ]);
 
-  const cartao = el("button", { classe: "cartao", type: "button", "aria-label": serie.titulo }, [
-    capa,
-    el("span", { classe: "cartao-canal", texto: serie.canal || "" })
-  ]);
+  // Só o cartaz: o nome do canal não entra na banca. Quem publicou aparece
+  // no player, que é onde a informação importa.
+  const cartao = el("button", { classe: "cartao", type: "button", "aria-label": serie.titulo }, [capa]);
   cartao.addEventListener("click", () => {
     // Novela de um vídeo só não tem lista de episódios para mostrar: o toque
     // no cartaz já começa a novela.
@@ -466,8 +497,7 @@ function desenharContinuar() {
               style: `width:${Math.min(100, Math.round(((visto.indice + 1) / visto.total) * 100))}%`
             })
           : null
-      ]),
-      el("span", { classe: "cartao-canal", texto: visto.titulo || "" })
+      ])
     ]);
     cartao.addEventListener("click", () => {
       location.hash = `#/ver/${visto.playlist}/${visto.indice}`;
@@ -942,7 +972,7 @@ function ligarEventos() {
     }
     mostrarAviso("aviso-boas-vindas", "Procurando...");
     try {
-      await adicionarCanal(ref);
+      await adicionarVarios(ref);
       await carregarSeries(true);
       mostrarAviso("aviso-boas-vindas", "");
       location.hash = "#/";
@@ -1062,11 +1092,20 @@ function ligarEventos() {
     if (!ref) return;
     mostrarAviso("aviso-canais", "Procurando...");
     try {
-      await adicionarCanal(ref);
+      const { entraram, falharam } = await adicionarVarios(ref);
       $("campo-novo-canal").value = "";
       estado.series = [];
+      estado.pendentes = [];
       desenharCanais();
-      mostrarAviso("aviso-canais", "Pronto. Volte para a banca para ver as novelas.");
+      mostrarAviso(
+        "aviso-canais",
+        [
+          `${entraram.length} ${entraram.length === 1 ? "canal entrou" : "canais entraram"}. Volte para a banca.`,
+          falharam.join(" · ")
+        ]
+          .filter(Boolean)
+          .join(" ")
+      );
     } catch (err) {
       mostrarAviso("aviso-canais", err.message, "erro");
     }
