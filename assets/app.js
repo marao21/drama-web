@@ -87,6 +87,9 @@ const estado = {
   serieAtual: null, // { serie, episodios, proxima }
   tocando: null, // { playlist, indice }
   player: null,
+  relogio: null, // marca o avanço da barra enquanto a novela corre
+  sumir: null, // tempo até os controles sumirem sozinhos
+  arrastando: false, // a pessoa está puxando a barra: não mexer nela
   pedidos: 0
 };
 
@@ -462,8 +465,15 @@ function desenharSerie() {
   $("serie-cartaz").alt = serie.titulo;
   $("serie-titulo").textContent = serie.titulo;
 
+  // Novela de um vídeo só se mede em minutos, não em episódios.
+  const umVideoSo = serie.tipo === "video" || episodios.length === 1;
   const total = serie.episodios || episodios.length;
-  $("serie-meta").textContent = [serie.canal, total ? `${total} episódios` : ""].filter(Boolean).join(" · ");
+  const medida = umVideoSo
+    ? duracao(serie.segundos || (episodios[0] && episodios[0].segundos))
+    : total
+      ? `${total} episódios`
+      : "";
+  $("serie-meta").textContent = [serie.canal, medida].filter(Boolean).join(" · ");
 
   const descricao = $("serie-descricao");
   descricao.textContent = serie.descricao || "";
@@ -475,7 +485,7 @@ function desenharSerie() {
   botaoFav.setAttribute("aria-pressed", String(favorito));
 
   const visto = estado.progresso[serie.playlist];
-  $("botao-assistir").textContent = visto ? `Continuar do ep. ${visto.indice + 1}` : "Assistir";
+  $("botao-assistir").textContent = visto && !umVideoSo ? `Continuar do ep. ${visto.indice + 1}` : "Assistir";
 
   const lista = $("episodios");
   limpar(lista);
@@ -571,6 +581,14 @@ async function tocar(playlistId, indice) {
     : `${atual.serie.titulo} · Ep. ${indice + 1}`;
   $("player-contador").textContent = umVideoSo ? "" : `${indice + 1} de ${atual.episodios.length}`;
   $("player-navegacao").hidden = umVideoSo;
+  document.body.dataset.navegacao = umVideoSo ? "nao" : "sim";
+
+  // Episódio novo começa com a barra zerada e os controles à mostra.
+  $("player-linha").value = "0";
+  $("player-linha").style.setProperty("--andado", "0%");
+  $("player-agora").textContent = "0:00";
+  $("player-total").textContent = duracao(ep.segundos) || "0:00";
+  mostrarControles();
   $("botao-anterior").disabled = indice === 0;
   $("botao-proximo").disabled = indice >= atual.episodios.length - 1;
 
@@ -599,19 +617,117 @@ async function tocar(playlistId, indice) {
       autoplay: 1,
       playsinline: 1,
       rel: 0,
-      modestbranding: 1,
+      // Sem a barra do YouTube: quem comanda são os controles do app.
+      controls: 0,
+      // Sem as anotações e cartões que o canal põe por cima do vídeo.
+      iv_load_policy: 3,
+      disablekb: 1,
       origin: location.origin
     },
     events: {
-      onStateChange: (evento) => {
-        // Acabou o episódio: já emenda no próximo, como nos apps de novelinha.
-        if (evento.data === YT.PlayerState.ENDED) irPara(1);
+      onReady: () => {
+        pintarTempos();
+        mostrarControles();
       },
+      onStateChange: (evento) => aoMudarOEstado(evento, YT),
       onError: () => {
         mostrarAviso("aviso-serie", "Esse episódio não pode ser tocado fora do YouTube.", "erro");
       }
     }
   });
+}
+
+/* ------------------------------------------------- controles do app */
+
+function aoMudarOEstado(evento, YT) {
+  const tocando = evento.data === YT.PlayerState.PLAYING;
+  const botao = $("botao-play");
+  botao.dataset.estado = tocando ? "tocando" : "parado";
+  botao.setAttribute("aria-label", tocando ? "Pausar" : "Tocar");
+  botao.querySelector("path").setAttribute("d", tocando ? "M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" : "M8 5l11 7-11 7z");
+
+  if (tocando) {
+    ligarRelogio();
+    esconderControlesDepois();
+  } else {
+    pararRelogio();
+    mostrarControles(true);
+  }
+
+  if (evento.data === YT.PlayerState.ENDED) {
+    pararRelogio();
+    const atual = estado.serieAtual;
+    const temProximo = atual && estado.tocando && estado.tocando.indice < atual.episodios.length - 1;
+    // Sair na hora evita a grade de "Mais vídeos" do YouTube, que aparece
+    // assim que o vídeo termina e que não dá para desligar.
+    if (temProximo) irPara(1);
+    else location.hash = atual && atual.serie.tipo !== "video" ? `#/serie/${atual.serie.playlist}` : "#/";
+  }
+}
+
+function relogioDoVideo() {
+  const p = estado.player;
+  if (!p || !p.getDuration) return null;
+  const total = p.getDuration() || 0;
+  const agora = p.getCurrentTime() || 0;
+  return { total, agora };
+}
+
+function pintarTempos() {
+  if (estado.arrastando) return;
+  const t = relogioDoVideo();
+  if (!t || !t.total) return;
+
+  const fracao = Math.min(1, t.agora / t.total);
+  const linha = $("player-linha");
+  linha.value = String(Math.round(fracao * 1000));
+  linha.style.setProperty("--andado", `${(fracao * 100).toFixed(2)}%`);
+  $("player-agora").textContent = duracao(Math.floor(t.agora));
+  $("player-total").textContent = duracao(Math.floor(t.total));
+}
+
+function ligarRelogio() {
+  pararRelogio();
+  estado.relogio = setInterval(pintarTempos, 300);
+}
+
+function pararRelogio() {
+  if (estado.relogio) clearInterval(estado.relogio);
+  estado.relogio = null;
+}
+
+/** Mostra os controles; fixo quando pausado, sumindo sozinho quando toca. */
+function mostrarControles(fixo) {
+  $("player-controles").removeAttribute("data-escondido");
+  $("player-barra").removeAttribute("data-escondido");
+  clearTimeout(estado.sumir);
+  if (!fixo) esconderControlesDepois();
+}
+
+function esconderControlesDepois() {
+  clearTimeout(estado.sumir);
+  estado.sumir = setTimeout(() => {
+    const p = estado.player;
+    if (p && p.getPlayerState && p.getPlayerState() === 1) {
+      $("player-controles").dataset.escondido = "sim";
+      $("player-barra").dataset.escondido = "sim";
+    }
+  }, 3200);
+}
+
+function alternarPlay() {
+  const p = estado.player;
+  if (!p || !p.getPlayerState) return;
+  if (p.getPlayerState() === 1) p.pauseVideo();
+  else p.playVideo();
+}
+
+function pular(segundos) {
+  const t = relogioDoVideo();
+  if (!t) return;
+  estado.player.seekTo(Math.max(0, Math.min(t.total, t.agora + segundos)), true);
+  pintarTempos();
+  mostrarControles();
 }
 
 function irPara(passo) {
@@ -623,6 +739,8 @@ function irPara(passo) {
 }
 
 function pararPlayer() {
+  pararRelogio();
+  clearTimeout(estado.sumir);
   if (estado.player && estado.player.stopVideo) {
     try {
       estado.player.stopVideo();
@@ -824,6 +942,43 @@ function ligarEventos() {
     }
   });
 
+  // Controles do player
+  $("player-toque").addEventListener("click", () => {
+    const escondidos = $("player-controles").dataset.escondido === "sim";
+    // Primeiro toque só traz os controles de volta; o segundo é que pausa.
+    if (escondidos) mostrarControles();
+    else alternarPlay();
+  });
+
+  $("botao-play").addEventListener("click", alternarPlay);
+  $("botao-voltar10").addEventListener("click", () => pular(-10));
+  $("botao-frente10").addEventListener("click", () => pular(10));
+
+  const linha = $("player-linha");
+  const pegarBarra = () => {
+    estado.arrastando = true;
+    clearTimeout(estado.sumir);
+  };
+  linha.addEventListener("pointerdown", pegarBarra);
+  linha.addEventListener("keydown", pegarBarra);
+
+  // Enquanto arrasta, só o relógio escrito muda: o vídeo não pula a cada pixel.
+  linha.addEventListener("input", () => {
+    const t = relogioDoVideo();
+    if (!t || !t.total) return;
+    const fracao = Number(linha.value) / 1000;
+    linha.style.setProperty("--andado", `${(fracao * 100).toFixed(2)}%`);
+    $("player-agora").textContent = duracao(Math.floor(fracao * t.total));
+  });
+
+  linha.addEventListener("change", () => {
+    const t = relogioDoVideo();
+    estado.arrastando = false;
+    if (!t || !t.total) return;
+    estado.player.seekTo((Number(linha.value) / 1000) * t.total, true);
+    mostrarControles();
+  });
+
   // Player
   $("botao-fechar-player").addEventListener("click", () => {
     const atual = estado.serieAtual;
@@ -860,9 +1015,16 @@ function ligarEventos() {
 
   document.addEventListener("keydown", (evento) => {
     if (document.body.dataset.tela !== "player") return;
+    if (evento.target === $("player-linha")) return; // a barra tem as teclas dela
     if (evento.key === "Escape") $("botao-fechar-player").click();
-    if (evento.key === "ArrowRight") irPara(1);
-    if (evento.key === "ArrowLeft") irPara(-1);
+    if (evento.key === " " || evento.key === "k") {
+      evento.preventDefault();
+      alternarPlay();
+    }
+    if (evento.key === "ArrowRight") pular(10);
+    if (evento.key === "ArrowLeft") pular(-10);
+    if (evento.key === "PageDown") irPara(1);
+    if (evento.key === "PageUp") irPara(-1);
   });
 }
 

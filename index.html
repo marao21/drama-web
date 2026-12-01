@@ -114,8 +114,12 @@
       <section class="tela tela-player" id="tela-player" hidden>
         <div class="player-moldura">
           <div id="player-alvo"></div>
+          <!-- O iframe engole o toque, então a camada de cima é que escuta.
+               Ela começa abaixo da barra do título de propósito: o botão do
+               YouTube fica no alto à direita e não pode ser encoberto. -->
+          <button class="player-toque" id="player-toque" type="button" aria-label="Pausar ou continuar"></button>
         </div>
-        <div class="player-barra">
+        <div class="player-barra" id="player-barra">
           <button class="player-sair" id="botao-fechar-player" type="button" aria-label="Fechar">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
@@ -124,6 +128,41 @@
             <span id="player-serie"></span>
           </div>
         </div>
+        <!-- Os controles do app, no lugar dos do YouTube. -->
+        <div class="player-controles" id="player-controles">
+          <input
+            class="player-linha"
+            id="player-linha"
+            type="range"
+            min="0"
+            max="1000"
+            value="0"
+            step="1"
+            aria-label="Posição na novela"
+          />
+          <div class="player-tempos">
+            <span id="player-agora">0:00</span>
+            <span id="player-total">0:00</span>
+          </div>
+          <div class="player-botoes">
+            <button class="player-redondo" id="botao-voltar10" type="button" aria-label="Voltar 10 segundos">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 5V2L7 6l5 4V7a6 6 0 11-6 6" />
+              </svg>
+              <small>10</small>
+            </button>
+            <button class="player-grande" id="botao-play" type="button" aria-label="Tocar">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z" /></svg>
+            </button>
+            <button class="player-redondo" id="botao-frente10" type="button" aria-label="Avançar 10 segundos">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 5V2l5 4-5 4V7a6 6 0 106 6" />
+              </svg>
+              <small>10</small>
+            </button>
+          </div>
+        </div>
+
         <div class="player-navegacao" id="player-navegacao">
           <button class="botao-fraco" id="botao-anterior" type="button">Anterior</button>
           <span class="player-contador" id="player-contador"></span>
