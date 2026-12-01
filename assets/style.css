@@ -37,6 +37,17 @@ body {
   color: var(--texto);
   font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
+  /* O app é de celular, onde não existe barra de rolagem. No computador ela
+     vinha branca e grossa, encostada na coluna. Rolar continua igual: dedo,
+     roda, teclado e a barra de espaço. */
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  width: 0;
+  height: 0;
 }
 
 body {
