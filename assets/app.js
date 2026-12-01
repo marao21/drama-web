@@ -31,6 +31,8 @@ const NOVA_POR_DIAS = 10;
 // escalas diferentes. O piso evita dar destaque a quase ninguém num canal novo.
 const EM_ALTA_FATIA = 0.9;
 const EM_ALTA_PISO = 30000;
+// A fileira de "em alta" continua de onde o Top 10 parou.
+const EM_ALTA_NA_FILEIRA = 20;
 
 // Retomada: abaixo disso não vale a pena voltar ao ponto, e a menos disso
 // para o fim a novela conta como vista — ninguém quer voltar nos créditos.
@@ -629,6 +631,29 @@ function trilhaArrastavel(trilha) {
 }
 
 /**
+ * A fileira de "em alta", logo abaixo do Top 10.
+ *
+ * Começa onde o Top 10 termina: as dez primeiras já estão ali em cima, e
+ * repetir as mesmas capas duas vezes seguidas não diz nada a ninguém. O corte
+ * é o mesmo da tarja EM ALTA, para a fileira e a tarja contarem a mesma
+ * história.
+ */
+function desenharEmAlta() {
+  const trilha = $("trilha-alta");
+  limpar(trilha);
+
+  const emAlta = seriesNaTela()
+    .filter((s) => s.views && s.views >= estado.limiteEmAlta)
+    .sort((a, b) => b.views - a.views)
+    .slice(10, 10 + EM_ALTA_NA_FILEIRA);
+
+  $("faixa-alta").hidden = emAlta.length < 3;
+  if (emAlta.length < 3) return;
+
+  for (const serie of emAlta) trilha.appendChild(cartaoDeSerie(serie));
+}
+
+/**
  * As dez mais vistas, com o número grande atrás do cartaz.
  *
  * Segue o que está na tela: filtrou por canal ou buscou, o top passa a ser o
@@ -694,6 +719,7 @@ function desenharInicio() {
   desenharFiltros();
   desenharContinuar();
   desenharTop();
+  desenharEmAlta();
 
   const grade = $("grade");
   limpar(grade);
@@ -1380,7 +1406,7 @@ function ligarEventos() {
   $("botao-anterior").addEventListener("click", () => irPara(-1));
   $("botao-proximo").addEventListener("click", () => irPara(1));
 
-  for (const id of ["trilha-continuar", "trilha-top", "filtros"]) trilhaArrastavel($(id));
+  for (const id of ["trilha-continuar", "trilha-top", "trilha-alta", "filtros"]) trilhaArrastavel($(id));
 
   // Conta
   $("botao-conta").addEventListener("click", () => {
