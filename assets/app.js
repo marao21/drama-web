@@ -32,6 +32,13 @@ const NOVA_POR_DIAS = 10;
 const EM_ALTA_FATIA = 0.9;
 const EM_ALTA_PISO = 30000;
 
+// Retomada: abaixo disso não vale a pena voltar ao ponto, e a menos disso
+// para o fim a novela conta como vista — ninguém quer voltar nos créditos.
+const RETOMAR_DEPOIS_S = 15;
+const PERTO_DO_FIM_S = 60;
+// De quanto em quanto tempo o ponto é anotado enquanto a novela corre.
+const ANOTAR_CADA_MS = 5000;
+
 /**
  * As categorias saem do próprio nome da novela: o YouTube não diz o gênero de
  * uma playlist, então a pista que existe é o título. Não é perfeito, mas é o
@@ -126,6 +133,7 @@ const estado = {
   tocando: null, // { playlist, indice }
   player: null,
   relogio: null, // marca o avanço da barra enquanto a novela corre
+  anotador: null, // anota de tempos em tempos onde a novela parou
   sumir: null, // tempo até os controles sumirem sozinhos
   arrastando: false, // a pessoa está puxando a barra: não mexer nela
   pedidos: 0
@@ -386,10 +394,7 @@ function cartaoDeSerie(serie) {
     serie.views ? el("span", { classe: "cartao-views" }, [iconePlay(), emMilhares(serie.views)]) : null,
     play,
     visto && visto.total
-      ? el("i", {
-          classe: "cartao-progresso",
-          style: `width:${Math.min(100, Math.round(((visto.indice + 1) / visto.total) * 100))}%`
-        })
+      ? el("i", { classe: "cartao-progresso", style: `width:${(fracaoVista(visto) * 100).toFixed(1)}%` })
       : null
   ]);
 
@@ -462,13 +467,12 @@ function desenharContinuar() {
       el("div", { classe: "cartao-capa" }, [
         visto.capa ? el("img", { src: visto.capa, alt: "", loading: "lazy" }) : null,
         el("span", { classe: "cartao-brilho" }),
-        el("span", { classe: "cartao-eps", texto: `Ep. ${visto.indice + 1}` }),
+        // Novela de um vídeo só não tem episódio para anunciar: o que
+        // interessa a quem vai voltar é quanto ainda falta.
+        el("span", { classe: "cartao-eps", texto: faltaDe(visto) }),
         el("span", { classe: "cartao-nome", texto: visto.serie || visto.titulo }),
         visto.total
-          ? el("i", {
-              classe: "cartao-progresso",
-              style: `width:${Math.min(100, Math.round(((visto.indice + 1) / visto.total) * 100))}%`
-            })
+          ? el("i", { classe: "cartao-progresso", style: `width:${(fracaoVista(visto) * 100).toFixed(1)}%` })
           : null
       ])
     ]);
@@ -477,6 +481,50 @@ function desenharContinuar() {
     });
     trilha.appendChild(cartao);
   }
+}
+
+/**
+ * As dez mais vistas, com o número grande atrás do cartaz.
+ *
+ * Segue o que está na tela: filtrou por canal ou buscou, o top passa a ser o
+ * daquele recorte. Um top fixo contradiria a lista logo abaixo dele.
+ */
+function desenharTop() {
+  const trilha = $("trilha-top");
+  limpar(trilha);
+
+  const dez = seriesNaTela()
+    .filter((s) => s.views)
+    .sort((a, b) => b.views - a.views)
+    .slice(0, 10);
+
+  $("faixa-top").hidden = dez.length < 3;
+  if (dez.length < 3) return;
+
+  dez.forEach((serie, posicao) => {
+    const visto = estado.progresso[serie.playlist];
+    const umVideoSo = serie.tipo === "video";
+
+    const cartao = el("button", { classe: "top-cartao", type: "button", "aria-label": `${posicao + 1}. ${serie.titulo}` }, [
+      el("span", { classe: "top-numero", texto: String(posicao + 1), "aria-hidden": "true" }),
+      // Aqui o cartaz vai limpo: o número já é a informação da faixa, e o
+      // nome sobreposto deixaria a fileira ilegível.
+      el("span", { classe: "top-capa" }, [
+        serie.capa ? el("img", { src: serie.capa, alt: "", loading: "lazy" }) : null,
+        visto && visto.total
+          ? el("i", { classe: "cartao-progresso", style: `width:${(fracaoVista(visto) * 100).toFixed(1)}%` })
+          : null
+      ])
+    ]);
+
+    cartao.addEventListener("click", () => {
+      location.hash = umVideoSo
+        ? `#/ver/${serie.playlist}/${visto ? visto.indice : 0}`
+        : `#/serie/${serie.playlist}`;
+    });
+
+    trilha.appendChild(cartao);
+  });
 }
 
 /** Onde começa o topo do acervo: daí para cima, a novela leva "EM ALTA". */
@@ -498,6 +546,7 @@ function desenharInicio() {
   calcularLimiteEmAlta();
   desenharFiltros();
   desenharContinuar();
+  desenharTop();
 
   const grade = $("grade");
   limpar(grade);
@@ -517,7 +566,7 @@ function desenharInicio() {
       "aviso-inicio",
       estado.busca
         ? "Nenhuma novela com esse nome na banca."
-        : "Nenhuma novela ainda. Abra o menu e adicione um canal."
+        : "Nenhuma novela ainda. Tente de novo daqui a pouco."
     );
   }
 }
@@ -685,11 +734,20 @@ async function tocar(playlistId, indice) {
   $("player-navegacao").hidden = umVideoSo;
   document.body.dataset.navegacao = umVideoSo ? "nao" : "sim";
 
-  // Episódio novo começa com a barra zerada e os controles à mostra.
-  $("player-linha").value = "0";
-  $("player-linha").style.setProperty("--andado", "0%");
-  $("player-agora").textContent = "0:00";
-  $("player-total").textContent = duracao(ep.segundos) || "0:00";
+  // O ponto salvo tem de ser lido antes de o registro ser reescrito, senão
+  // abrir a novela apaga justamente o que se quer retomar.
+  const salvo = estado.progresso[playlistId];
+  const retomarDe =
+    salvo && salvo.video === ep.video && salvo.segundos > RETOMAR_DEPOIS_S ? Math.floor(salvo.segundos) : 0;
+
+  // A barra já nasce no ponto de onde a novela vai voltar, em vez de piscar
+  // no zero antes de o player se situar.
+  const totalDoEp = ep.segundos || (salvo && salvo.duracao) || 0;
+  const fracaoInicial = totalDoEp ? Math.min(1, retomarDe / totalDoEp) : 0;
+  $("player-linha").value = String(Math.round(fracaoInicial * 1000));
+  $("player-linha").style.setProperty("--andado", `${(fracaoInicial * 100).toFixed(2)}%`);
+  $("player-agora").textContent = duracao(retomarDe);
+  $("player-total").textContent = duracao(totalDoEp) || "0:00";
   mostrarControles();
   $("botao-anterior").disabled = indice === 0;
   $("botao-proximo").disabled = indice >= atual.episodios.length - 1;
@@ -702,14 +760,18 @@ async function tocar(playlistId, indice) {
     indice,
     total: atual.episodios.length,
     video: ep.video,
+    segundos: retomarDe,
+    duracao: (salvo && salvo.duracao) || ep.segundos || 0,
     em: Date.now()
   };
   gravar(GUARDA.progresso, estado.progresso);
 
   const YT = await carregarApiDoPlayer();
 
+  // startSeconds no próprio carregamento: a novela já abre no ponto, sem
+  // começar do zero e dar um pulo na frente da pessoa.
   if (estado.player && estado.player.loadVideoById) {
-    estado.player.loadVideoById(ep.video);
+    estado.player.loadVideoById({ videoId: ep.video, startSeconds: retomarDe });
     desligarLegenda(estado.player);
     return;
   }
@@ -718,6 +780,7 @@ async function tocar(playlistId, indice) {
     videoId: ep.video,
     playerVars: {
       autoplay: 1,
+      start: retomarDe,
       playsinline: 1,
       rel: 0,
       // Sem a barra do YouTube: quem comanda são os controles do app.
@@ -759,11 +822,13 @@ function aoMudarOEstado(evento, YT) {
     ligarRelogio();
     esconderControlesDepois();
   } else {
+    anotarPosicao();
     pararRelogio();
     mostrarControles(true);
   }
 
   if (evento.data === YT.PlayerState.ENDED) {
+    anotarPosicao();
     pararRelogio();
     const atual = estado.serieAtual;
     const temProximo = atual && estado.tocando && estado.tocando.indice < atual.episodios.length - 1;
@@ -795,14 +860,54 @@ function pintarTempos() {
   $("player-total").textContent = duracao(Math.floor(t.total));
 }
 
+/**
+ * Anota onde a novela está, para voltar daqui quando a pessoa abrir de novo.
+ *
+ * Essas novelas passam de uma hora e meia: recomeçar do zero depois de vinte
+ * minutos assistidos seria perder a noite toda. Perto do fim o ponto zera,
+ * porque voltar nos créditos não serve a ninguém.
+ */
+function anotarPosicao() {
+  const tocandoAgora = estado.tocando;
+  const t = relogioDoVideo();
+  if (!tocandoAgora || !t || !t.total) return;
+
+  const visto = estado.progresso[tocandoAgora.playlist];
+  if (!visto) return;
+
+  const acabando = t.total - t.agora < PERTO_DO_FIM_S;
+  visto.segundos = acabando ? 0 : Math.floor(t.agora);
+  visto.duracao = Math.floor(t.total);
+  visto.em = Date.now();
+  gravar(GUARDA.progresso, estado.progresso);
+}
+
+/** O que o cartaz de "continuar assistindo" anuncia: o que falta, ou o episódio. */
+function faltaDe(visto) {
+  const umVideoSo = visto.total === 1;
+  if (!umVideoSo) return `Ep. ${visto.indice + 1}`;
+  const falta = (visto.duracao || 0) - (visto.segundos || 0);
+  return visto.segundos && falta > 0 ? `faltam ${duracao(falta)}` : "do começo";
+}
+
+/** Quanto da novela inteira já foi vista, de 0 a 1. */
+function fracaoVista(visto) {
+  if (!visto || !visto.total) return 0;
+  const dentroDoEpisodio = visto.duracao ? Math.min(1, (visto.segundos || 0) / visto.duracao) : 0;
+  return Math.min(1, ((visto.indice || 0) + dentroDoEpisodio) / visto.total);
+}
+
 function ligarRelogio() {
   pararRelogio();
   estado.relogio = setInterval(pintarTempos, 300);
+  estado.anotador = setInterval(anotarPosicao, ANOTAR_CADA_MS);
 }
 
 function pararRelogio() {
   if (estado.relogio) clearInterval(estado.relogio);
+  if (estado.anotador) clearInterval(estado.anotador);
   estado.relogio = null;
+  estado.anotador = null;
 }
 
 /** Mostra os controles; fixo quando pausado, sumindo sozinho quando toca. */
@@ -848,6 +953,7 @@ function irPara(passo) {
 }
 
 function pararPlayer() {
+  anotarPosicao();
   pararRelogio();
   clearTimeout(estado.sumir);
   if (estado.player && estado.player.stopVideo) {
@@ -1083,6 +1189,13 @@ function ligarEventos() {
   $("botao-proximo").addEventListener("click", () => irPara(1));
 
   window.addEventListener("hashchange", aplicarRota);
+
+  // Fechar a aba ou trocar de app não pode custar o que já foi assistido:
+  // o intervalo de 5s deixaria um pedaço de fora.
+  window.addEventListener("pagehide", anotarPosicao);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") anotarPosicao();
+  });
 
   document.addEventListener("keydown", (evento) => {
     if (document.body.dataset.tela !== "player") return;

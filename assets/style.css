@@ -14,6 +14,9 @@
   --acento-forte: #ff5c85;
   --raio: 14px;
   --topo-altura: 56px;
+  /* A largura de um celular. O app é desenhado para ela e não cresce além
+     dela: numa tela grande vira a mesma coluna, centralizada. */
+  --coluna: 430px;
 }
 
 * {
@@ -262,10 +265,12 @@ body[data-tela="canais"] .busca {
 
 /* ---------- grade de capas ---------- */
 
+/* No celular são três cartazes por linha, sempre: deixar a largura decidir
+   dava dois cartazes gordos e pouca novela à vista. */
 .grade {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 14px 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 8px;
 }
 
 .trilha {
@@ -283,6 +288,70 @@ body[data-tela="canais"] .busca {
 
 .trilha .cartao {
   flex: 0 0 140px;
+}
+
+/* ---------- top 10 ---------- */
+
+.trilha-top {
+  gap: 10px;
+  align-items: flex-end;
+  /* O algarismo desce um pouco abaixo do cartaz: sem esta folga, a trilha
+     corta o pé dele. */
+  padding-bottom: 12px;
+}
+
+/*
+ * O algarismo fica atrás e à esquerda do cartaz, metade para fora, como nos
+ * apps de streaming: a posição se lê de relance, sem roubar espaço da capa.
+ * Posicionado por cima do fluxo, e não por margem negativa, porque assim a
+ * altura do número não empurra o cartaz nem invade o vizinho.
+ */
+.top-cartao {
+  position: relative;
+  flex: 0 0 auto;
+  margin: 0;
+  border: 0;
+  padding: 0 0 0 34px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.top-numero {
+  position: absolute;
+  z-index: 0;
+  left: 0;
+  bottom: -8px;
+  font-size: 5.4rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.06em;
+  color: #15151d;
+  -webkit-text-stroke: 2px #4e4e66;
+  user-select: none;
+  pointer-events: none;
+}
+
+/* O 10 é duas vezes mais largo: encolhe para não engolir o cartaz. */
+.top-cartao:last-child .top-numero {
+  font-size: 4rem;
+}
+
+.top-capa {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 104px;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: 10px;
+  background: linear-gradient(160deg, #2a2a38, #16161f);
+}
+
+.top-capa img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 35%;
 }
 
 .cartao {
@@ -1053,38 +1122,37 @@ button.player-lado {
 
 /* ---------- telas largas ---------- */
 
+/*
+ * Numa tela larga o app não se espalha: vira a mesma coluna de celular,
+ * centralizada, com o resto no escuro. É um app de novelinha em pé, e o que
+ * se desenha para o telefone é o que vale em qualquer tela.
+ */
 @media (min-width: 720px) {
-  #palco {
-    max-width: 1100px;
+  body {
+    background: #07070b;
+  }
+
+  .topo {
+    max-width: var(--coluna);
     margin: 0 auto;
-    padding: 18px 20px 60px;
+    border-left: 1px solid var(--linha);
+    border-right: 1px solid var(--linha);
   }
 
-  .grade {
-    grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
-    gap: 20px 14px;
+  #palco {
+    max-width: var(--coluna);
+    margin: 0 auto;
+    min-height: 100dvh;
+    border-left: 1px solid var(--linha);
+    border-right: 1px solid var(--linha);
+    background: var(--fundo);
   }
 
-  .capa-serie-cartaz {
-    flex-basis: 170px;
-    width: 170px;
-  }
-
-  .capa-serie-info h2 {
-    font-size: 1.6rem;
-  }
-
-  .episodios {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  /* Novelinha é vídeo em pé. Numa tela larga, em vez de esticar a moldura e
-     deixar dois tapumes pretos do lado, o player vira uma coluna no formato
-     de celular, centralizada, com o resto da tela preto. */
+  /* O player já era uma coluna: continua no mesmo lugar que o resto. */
   .tela-player {
     right: auto;
     left: 50%;
-    width: min(430px, calc((100dvh - 120px) * 9 / 16));
+    width: min(var(--coluna), calc((100dvh - 120px) * 9 / 16));
     transform: translateX(-50%);
     box-shadow: 0 0 0 100vmax #000;
   }
