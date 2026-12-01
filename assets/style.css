@@ -1099,9 +1099,15 @@ body[data-tela="player"][data-navegacao="sim"] .player-controles {
     grid-template-columns: 1fr 1fr;
   }
 
-  .player-moldura iframe,
-  .player-moldura > div {
-    max-width: 1100px;
+  /* Novelinha é vídeo em pé. Numa tela larga, em vez de esticar a moldura e
+     deixar dois tapumes pretos do lado, o player vira uma coluna no formato
+     de celular, centralizada, com o resto da tela preto. */
+  .tela-player {
+    right: auto;
+    left: 50%;
+    width: min(430px, calc((100dvh - 120px) * 9 / 16));
+    transform: translateX(-50%);
+    box-shadow: 0 0 0 100vmax #000;
   }
 }
 

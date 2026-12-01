@@ -21,6 +21,10 @@ const GUARDA = {
 
 const CACHE_SERIES_MS = 60 * 60 * 1000;
 
+// 8 páginas de 50 = até 400 novelas por canal a cada volta. Custa 2 unidades
+// de cota por página, então uma varredura dessas sai por 16 das 10.000 do dia.
+const PAGINAS_POR_VEZ = 8;
+
 /**
  * As categorias saem do próprio nome da novela: o YouTube não diz o gênero de
  * uma playlist, então a pista que existe é o título. Não é perfeito, mas é o
@@ -80,6 +84,7 @@ const estado = {
   chave: "",
   canais: [],
   series: [],
+  pendentes: [], // canais com página por virar: [{ canal, pagina }]
   favoritos: [],
   progresso: {},
   filtro: "todos",
@@ -227,6 +232,7 @@ function tirarCanal(chaveDoItem) {
   gravar(GUARDA.canais, estado.canais);
   localStorage.removeItem(GUARDA.series);
   estado.series = [];
+  estado.pendentes = [];
 }
 
 /* ------------------------------------------------------------------ novelas */
@@ -240,12 +246,12 @@ async function carregarSeries(forcar) {
     const cache = ler(GUARDA.series, null);
     if (cache && Date.now() - cache.em < CACHE_SERIES_MS && cache.series.length) {
       estado.series = cache.series;
+      estado.pendentes = cache.pendentes || [];
       return;
     }
   }
 
   const juntas = [];
-  const problemas = [];
 
   for (const item of estado.canais) {
     if (item.tipo === "playlist") {
@@ -258,24 +264,59 @@ async function carregarSeries(forcar) {
         canalId: item.playlist,
         descricao: ""
       });
-      continue;
-    }
-
-    try {
-      // O uploads vai junto: é dele que saem as novelas quando o canal não
-      // tem playlist nenhuma e publica cada novela num vídeo só.
-      const resposta = await api({ acao: "series", canal: item.id, uploads: item.uploads || "" });
-      for (const serie of resposta.series) juntas.push(serie);
-    } catch (err) {
-      problemas.push(`${item.nome}: ${err.message}`);
-      if (err.codigo === "cota" || err.codigo === "sem_chave" || err.codigo === "chave_invalida") break;
     }
   }
 
   estado.series = juntas;
-  if (juntas.length) gravar(GUARDA.series, { em: Date.now(), series: juntas });
-  if (problemas.length) mostrarAviso("aviso-inicio", problemas.join(" · "), "erro");
-  else mostrarAviso("aviso-inicio", "");
+  estado.pendentes = estado.canais.filter((c) => c.tipo === "canal").map((c) => ({ canal: c, pagina: "" }));
+  await puxarMaisSeries();
+}
+
+/**
+ * Puxa mais um naco do catálogo de cada canal que ainda tem página por virar.
+ *
+ * A API devolve no máximo 50 por vez, e um canal de novelinha passa fácil de
+ * 300 vídeos. Cada volta traz até PAGINAS_POR_VEZ páginas de cada canal e
+ * guarda onde parou, para o botão continuar de lá.
+ */
+async function puxarMaisSeries() {
+  const problemas = [];
+  const aindaFaltam = [];
+
+  for (const pendente of estado.pendentes) {
+    const item = pendente.canal;
+    let pagina = pendente.pagina;
+
+    try {
+      for (let volta = 0; volta < PAGINAS_POR_VEZ; volta += 1) {
+        // O uploads vai junto: é dele que saem as novelas quando o canal não
+        // tem playlist nenhuma e publica cada novela num vídeo só.
+        const resposta = await api({
+          acao: "series",
+          canal: item.id,
+          uploads: item.uploads || "",
+          pagina: pagina || ""
+        });
+        for (const serie of resposta.series) estado.series.push(serie);
+        pagina = resposta.proxima || "";
+        if (!pagina) break;
+      }
+      if (pagina) aindaFaltam.push({ canal: item, pagina });
+    } catch (err) {
+      problemas.push(`${item.nome}: ${err.message}`);
+      if (err.codigo === "cota" || err.codigo === "sem_chave" || err.codigo === "chave_invalida") {
+        // Sem cota ou sem chave não adianta insistir nos outros canais.
+        aindaFaltam.push({ canal: item, pagina });
+        break;
+      }
+    }
+  }
+
+  estado.pendentes = aindaFaltam;
+  if (estado.series.length) {
+    gravar(GUARDA.series, { em: Date.now(), series: estado.series, pendentes: estado.pendentes });
+  }
+  mostrarAviso("aviso-inicio", problemas.join(" · "), problemas.length ? "erro" : null);
 }
 
 function seriesNaTela() {
@@ -441,9 +482,14 @@ function desenharInicio() {
   limpar(grade);
 
   const lista = seriesNaTela();
-  $("titulo-grade").textContent = estado.busca ? `Resultados (${lista.length})` : "Novelas";
+  $("titulo-grade").textContent = estado.busca
+    ? `Resultados (${lista.length})`
+    : `Novelas (${lista.length})`;
 
   for (const serie of lista) grade.appendChild(cartaoDeSerie(serie));
+
+  // Canal grande não cabe numa varredura só: o botão continua de onde parou.
+  $("botao-mais-series").hidden = estado.pendentes.length === 0;
 
   if (!lista.length) {
     mostrarAviso(
@@ -927,6 +973,19 @@ function ligarEventos() {
     const node = evento.currentTarget;
     if (node.dataset.aberta === "sim") node.removeAttribute("data-aberta");
     else node.dataset.aberta = "sim";
+  });
+
+  $("botao-mais-series").addEventListener("click", async () => {
+    const botao = $("botao-mais-series");
+    botao.disabled = true;
+    botao.textContent = "Carregando...";
+    try {
+      await puxarMaisSeries();
+      desenharInicio();
+    } finally {
+      botao.disabled = false;
+      botao.textContent = "Carregar mais";
+    }
   });
 
   $("botao-mais-episodios").addEventListener("click", async () => {

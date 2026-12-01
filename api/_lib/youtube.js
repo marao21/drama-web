@@ -175,6 +175,13 @@ async function acharCanal(bruto, chave) {
  * novela de um vídeo só.
  */
 async function seriesDoCanal(canalId, chave, pagina, uploads) {
+  // As duas listas têm paginação própria, e os cursores não se misturam. O
+  // prefixo vid: no cursor diz que estamos virando página no feed de vídeos,
+  // não na lista de playlists.
+  const modoVideo = typeof pagina === "string" && pagina.startsWith("vid:");
+
+  if (modoVideo) return novelasDeVideoAvulso(canalId, chave, uploads, pagina.slice(4));
+
   const params = { part: "snippet,contentDetails", channelId: canalId, maxResults: "50" };
   if (pagina) params.pageToken = pagina;
 
@@ -194,7 +201,12 @@ async function seriesDoCanal(canalId, chave, pagina, uploads) {
 
   if (series.length) return { series, proxima: corpo.nextPageToken || null };
 
-  // Canal sem playlist: cada vídeo é uma novela fechada.
+  // Canal sem playlist nenhuma: cada vídeo é uma novela fechada.
+  return novelasDeVideoAvulso(canalId, chave, uploads, "");
+}
+
+/** Os vídeos do canal, cada um virando uma novela de um vídeo só. */
+async function novelasDeVideoAvulso(canalId, chave, uploads, pagina) {
   if (!uploads) return { series: [], proxima: null };
 
   const feed = await episodiosDaPlaylist(uploads, chave, pagina);
@@ -213,7 +225,7 @@ async function seriesDoCanal(canalId, chave, pagina, uploads) {
       canal: ep.canal,
       canalId
     })),
-    proxima: feed.proxima
+    proxima: feed.proxima ? `vid:${feed.proxima}` : null
   };
 }
 
