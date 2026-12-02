@@ -250,12 +250,70 @@ $("forma-canal").addEventListener("submit", async (evento) => {
     });
     campo.value = "";
     desenharCanais(dados.canais);
-    avisar(`${dados.canal.nome} entrou na banca.`, "bom");
+    avisar(
+      dados.nuvem
+        ? `${dados.canal.nome} entrou na banca e já foi para a nuvem: o celular pega na próxima abertura.`
+        : `${dados.canal.nome} entrou na banca, mas a nuvem não respondeu — no celular ele só aparece depois.`,
+      dados.nuvem ? "bom" : "erro"
+    );
   } catch (erro) {
     avisar(erro.message, "erro");
   } finally {
     botao.disabled = false;
   }
+});
+
+/* -------------------------------------------------------------- o APK */
+
+let olhandoAObra = null;
+
+function contarAObra(dados) {
+  const aviso = $("aviso-apk");
+  const botao = $("botao-apk");
+
+  if (dados.rodando) {
+    botao.disabled = true;
+    const ultima = (dados.ultimas || []).slice(-1)[0] || "";
+    aviso.textContent = `${dados.passo}…  ${ultima}`.trim();
+    aviso.removeAttribute("data-tipo");
+    return;
+  }
+
+  botao.disabled = false;
+  clearInterval(olhandoAObra);
+  olhandoAObra = null;
+
+  if (!dados.fim) return;
+  if (dados.fim.bom) {
+    const mb = (dados.fim.tamanho / 1048576).toFixed(1);
+    aviso.textContent = `Pronto: ${mb} MB em ${dados.apk}`;
+    aviso.setAttribute("data-tipo", "bom");
+  } else {
+    aviso.textContent = dados.fim.erro;
+    aviso.setAttribute("data-tipo", "erro");
+  }
+}
+
+$("botao-apk").addEventListener("click", async () => {
+  $("botao-apk").disabled = true;
+  $("aviso-apk").textContent = "Começando…";
+  $("aviso-apk").removeAttribute("data-tipo");
+  try {
+    await pedir("/api/apk", { method: "POST" });
+  } catch (erro) {
+    $("aviso-apk").textContent = erro.message;
+    $("aviso-apk").setAttribute("data-tipo", "erro");
+    $("botao-apk").disabled = false;
+    return;
+  }
+  clearInterval(olhandoAObra);
+  olhandoAObra = setInterval(async () => {
+    try {
+      contarAObra(await pedir("/api/apk"));
+    } catch (e) {
+      /* o painel pode estar fechando: a próxima volta resolve */
+    }
+  }, 1500);
 });
 
 for (const nome of Object.keys(PAGINAS)) {

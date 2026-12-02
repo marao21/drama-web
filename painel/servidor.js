@@ -17,6 +17,7 @@
  */
 
 const http = require("http");
+const { spawn } = require("child_process");
 const os = require("os");
 const fs = require("fs");
 const path = require("path");
@@ -175,6 +176,32 @@ else if (typeof window !== "undefined") window.CANAIS = CANAIS;
   fs.writeFileSync(arquivoCanais(), cabecalho + corpo + rodape, "utf8");
 }
 
+/**
+ * Manda a banca para a nuvem.
+ *
+ * É o que faz o canal novo chegar ao celular sem gerar APK: o app lê esta
+ * lista na abertura. O arquivo continua sendo escrito do mesmo jeito, para
+ * o app funcionar mesmo sem internet na primeira vez.
+ */
+async function espelharNaNuvem(canais) {
+  if (!temNumeros()) return { nuvem: false };
+  const chave = chaveAnon();
+  const resposta = await fetch(`${nuvemUrl()}/rest/v1/rpc/painel_salvar_canais`, {
+    method: "POST",
+    headers: {
+      apikey: chave,
+      Authorization: `Bearer ${chave}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      senha: senhaDoPainel(),
+      lista: canais.map((c) => ({ id: c.id, nome: c.nome, uploads: c.uploads, foto: c.foto || "" }))
+    })
+  });
+  if (!resposta.ok) throw new Error(`A nuvem recusou a banca: ${resposta.status}`);
+  return { nuvem: true, guardados: await resposta.json() };
+}
+
 /* ----------------------------------------------------------------- a nuvem */
 
 /** Com a chave de serviço o painel vê tudo, inclusive quem são as pessoas. */
@@ -320,6 +347,84 @@ async function maisVistas() {
   return [...porNovela.values()].sort((a, b) => b.pessoas - a.pessoas).slice(0, 20);
 }
 
+/* --------------------------------------------------------------- o APK */
+
+// Uma obra por vez, e o que ela foi dizendo fica guardado para a tela ler.
+const obra = { rodando: false, passo: "", linhas: [], fim: null, apk: null };
+
+function acharJava() {
+  if (process.env.JAVA_HOME) return process.env.JAVA_HOME;
+  const candidatos = [
+    "C:/Program Files/Android/Android Studio/jbr",
+    "C:/Program Files/Android/Android Studio/jre",
+    path.join(process.env.LOCALAPPDATA || "", "Programs/Android Studio/jbr")
+  ];
+  return candidatos.find((c) => c && fs.existsSync(path.join(c, "bin", "java.exe"))) || "";
+}
+
+function rodar(comando, argumentos, pasta, ambiente) {
+  return new Promise((aceita, recusa) => {
+    const filho = spawn(comando, argumentos, {
+      cwd: pasta,
+      shell: true,
+      env: { ...process.env, ...ambiente }
+    });
+    const guardar = (pedaco) => {
+      for (const linha of String(pedaco).split(/\r?\n/)) {
+        if (linha.trim()) obra.linhas.push(linha.trim());
+      }
+      // Só o fim interessa: o Gradle fala muito.
+      if (obra.linhas.length > 400) obra.linhas.splice(0, obra.linhas.length - 400);
+    };
+    filho.stdout.on("data", guardar);
+    filho.stderr.on("data", guardar);
+    filho.on("error", recusa);
+    filho.on("close", (codigo) => (codigo === 0 ? aceita() : recusa(new Error(`${comando} saiu com ${codigo}`))));
+  });
+}
+
+/**
+ * Gera o APK do celular, do começo ao fim.
+ *
+ * É o mesmo caminho do "npm run apk", só que sem terminal e, principalmente,
+ * na pasta certa: digitar o comando na pasta errada é o erro mais fácil de
+ * cometer, e o npm só responde que não achou o script.
+ */
+async function fazerOApk() {
+  obra.rodando = true;
+  obra.linhas = [];
+  obra.fim = null;
+  obra.apk = null;
+
+  try {
+    const java = acharJava();
+    if (!java) throw new Error("Não achei o Java do Android Studio para compilar.");
+
+    obra.passo = "Juntando as telas do app";
+    await rodar("node", ["montar-apk.js"], RAIZ, {});
+
+    obra.passo = "Levando para o projeto Android";
+    await rodar("npx", ["cap", "sync", "android"], RAIZ, {});
+
+    obra.passo = "Compilando o APK (demora um pouco)";
+    await rodar("gradlew.bat", ["assembleDebug"], path.join(RAIZ, "android"), { JAVA_HOME: java });
+
+    const saida = path.join(RAIZ, "android", "app", "build", "outputs", "apk", "debug", "app-debug.apk");
+    if (!fs.existsSync(saida)) throw new Error("O Gradle terminou mas não achei o arquivo do APK.");
+
+    const destino = path.join(RAIZ, "MovDrama.apk");
+    fs.copyFileSync(saida, destino);
+    obra.apk = destino;
+    obra.passo = "Pronto";
+    obra.fim = { bom: true, tamanho: fs.statSync(destino).size };
+  } catch (erro) {
+    obra.passo = "Deu errado";
+    obra.fim = { bom: false, erro: erro.message };
+  } finally {
+    obra.rodando = false;
+  }
+}
+
 /* ---------------------------------------------------------------- respostas */
 
 function responder(res, codigo, dados) {
@@ -390,6 +495,27 @@ const servidor = http.createServer(async (req, res) => {
 
     if (url.pathname === "/api/novelas") return responder(res, 200, { novelas: await maisVistas() });
 
+    if (url.pathname === "/api/apk" && req.method === "POST") {
+      if (obra.rodando) return responder(res, 200, { jaRodando: true, passo: obra.passo });
+      fazerOApk();
+      return responder(res, 200, { comecou: true });
+    }
+
+    if (url.pathname === "/api/apk" && req.method === "GET") {
+      return responder(res, 200, {
+        rodando: obra.rodando,
+        passo: obra.passo,
+        fim: obra.fim,
+        apk: obra.apk,
+        ultimas: obra.linhas.slice(-6)
+      });
+    }
+
+    if (url.pathname === "/api/espelhar" && req.method === "POST") {
+      const canais = lerCanais();
+      return responder(res, 200, await espelharNaNuvem(canais));
+    }
+
     if (url.pathname === "/api/canais" && req.method === "GET") {
       return responder(res, 200, { canais: lerCanais() });
     }
@@ -408,7 +534,8 @@ const servidor = http.createServer(async (req, res) => {
       }
       canais.push({ tipo: "canal", id: achado.id, nome: achado.nome, uploads: achado.uploads, foto: achado.foto });
       gravarCanais(canais);
-      return responder(res, 200, { canal: achado, canais });
+      const eco = await espelharNaNuvem(canais).catch((erro) => ({ nuvem: false, erro: erro.message }));
+      return responder(res, 200, { canal: achado, canais, ...eco });
     }
 
     if (url.pathname === "/api/canais" && req.method === "DELETE") {
@@ -417,7 +544,8 @@ const servidor = http.createServer(async (req, res) => {
       const sobram = canais.filter((c) => c.id !== corpo.id);
       if (sobram.length === canais.length) return responder(res, 404, { erro: "Esse canal não está na banca." });
       gravarCanais(sobram);
-      return responder(res, 200, { canais: sobram });
+      const eco = await espelharNaNuvem(sobram).catch((erro) => ({ nuvem: false, erro: erro.message }));
+      return responder(res, 200, { canais: sobram, ...eco });
     }
 
     if (url.pathname === "/" || url.pathname === "/index.html") return servirArquivo(res, "index.html");

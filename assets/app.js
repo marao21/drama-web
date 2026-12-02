@@ -390,9 +390,42 @@ async function juntarComAConta() {
  * Ninguém escolhe canal: quem abre o app encontra as mesmas novelas que todo
  * mundo. A lista mora em api/_lib/canais.js e não gasta cota da API.
  */
+/**
+ * A banca da nuvem, quando existe.
+ *
+ * A lista que veio dentro do app é a de quando o app foi gerado. A de
+ * verdade mora no banco, posta pelo painel: canal acrescentado lá aparece
+ * aqui na abertura seguinte, sem ninguém reinstalar nada. Se a nuvem não
+ * responder, fica valendo a lista embutida — é o que mantém o app de pé no
+ * avião e no ônibus.
+ */
+async function bancaDaNuvem(nuvem) {
+  if (!nuvem || !nuvem.url || !nuvem.chave) return null;
+  try {
+    const resposta = await fetch(`${nuvem.url}/rest/v1/canais?select=id,nome,uploads,foto&order=ordem`, {
+      headers: { apikey: nuvem.chave, Authorization: `Bearer ${nuvem.chave}` }
+    });
+    if (!resposta.ok) return null;
+    const linhas = await resposta.json();
+    if (!Array.isArray(linhas) || !linhas.length) return null;
+    return linhas.map((c) => ({ tipo: "canal", id: c.id, nome: c.nome, uploads: c.uploads, foto: c.foto }));
+  } catch (e) {
+    return null;
+  }
+}
+
+/** Assinatura da banca: muda quando entra ou sai canal. */
+function marcaDaBanca(canais) {
+  return (canais || []).map((c) => c.id || c.playlist).join(",");
+}
+
 async function carregarCanais() {
   const corpo = await api({ acao: "canais" });
   estado.canais = corpo.canais || [];
+
+  const daNuvem = await bancaDaNuvem(corpo.nuvem);
+  if (daNuvem) estado.canais = daNuvem;
+
   return corpo;
 }
 
@@ -405,7 +438,10 @@ async function carregarCanais() {
 async function carregarSeries(forcar) {
   if (!forcar) {
     const cache = ler(GUARDA.series, null);
-    if (cache && Date.now() - cache.em < CACHE_SERIES_MS && cache.series.length) {
+    // Banca diferente da guardada: o que está em cache é de outra lista de
+    // canais, e o canal novo não apareceria até o cache vencer.
+    const mesmaBanca = !cache || !cache.banca || cache.banca === marcaDaBanca(estado.canais);
+    if (mesmaBanca && cache && Date.now() - cache.em < CACHE_SERIES_MS && cache.series.length) {
       estado.series = cache.series;
       estado.pendentes = cache.pendentes || [];
       return;
@@ -475,7 +511,12 @@ async function puxarMaisSeries() {
 
   estado.pendentes = aindaFaltam;
   if (estado.series.length) {
-    gravar(GUARDA.series, { em: Date.now(), series: estado.series, pendentes: estado.pendentes });
+    gravar(GUARDA.series, {
+      em: Date.now(),
+      banca: marcaDaBanca(estado.canais),
+      series: estado.series,
+      pendentes: estado.pendentes
+    });
   }
   mostrarAviso("aviso-inicio", problemas.join(" · "), problemas.length ? "erro" : null);
 }

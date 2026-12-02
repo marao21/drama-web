@@ -113,9 +113,21 @@
           <h2>Na banca agora <span class="selo" id="conta-canais"></span></h2>
           <ul class="canais" id="lista-canais"></ul>
           <p class="fraco">
-            Mexeu na banca? O app na web pega sozinho na próxima abertura. No
-            celular, só depois de gerar o APK de novo: <code>npm run apk</code>.
+            Canal que entra ou sai aqui vai para a nuvem na hora, e o celular
+            pega na próxima vez que abrir o app — sem reinstalar nada. Gerar
+            o APK só é preciso quando o <b>programa</b> muda, não a banca.
           </p>
+        </div>
+
+        <div class="cartao">
+          <h2>Gerar o APK do celular</h2>
+          <p class="fraco">
+            Monta o aplicativo com o que está aqui e deixa o arquivo em
+            <code>MovDrama.apk</code>, na pasta do projeto. Leva alguns
+            minutos.
+          </p>
+          <button class="botao-forte" id="botao-apk" type="button">Gerar APK</button>
+          <p class="aviso" id="aviso-apk" role="status"></p>
         </div>
       </section>
     </main>

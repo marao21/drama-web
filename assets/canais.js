@@ -92,6 +92,14 @@ const CANAIS = [
     uploads: "UUTeoJrO4_Bc3pECbpdn76yQ",
     foto:
       "https://yt3.ggpht.com/uhH_WNt6I5Gykm1JGoxWGOqXijGbpSUZlf_uV5WeLgwo7Sv3yqlnW1TtnEXTLYBqrCp3FW0dCA=s800-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    tipo: "canal",
+    id: "UCYIME5pGQ52TAoef2BrCnZQ",
+    nome: "Narak Novelas",
+    uploads: "UUYIME5pGQ52TAoef2BrCnZQ",
+    foto:
+      "https://yt3.ggpht.com/M0hm8yf_Y2zjn7nN7oUOhVzQROGRdvDdoi4U3JsbtQv0SyOH_xCTAf7Fj9GXfU4BXyXEjQkC=s800-c-k-c0x00ffffff-no-rj"
   }
 ];
 
