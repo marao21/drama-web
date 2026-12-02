@@ -5,7 +5,8 @@
   "description": "App de novelinhas de drama em episodios: capas em grade e play no player oficial do YouTube.",
   "scripts": {
     "dev": "node dev-server.js",
-    "apk": "node montar-apk.js && npx cap sync android && cd android && gradlew.bat assembleDebug"
+    "apk": "node montar-apk.js && npx cap sync android && cd android && gradlew.bat assembleDebug",
+    "painel": "node painel/servidor.js"
   },
   "engines": {
     "node": ">=20"

@@ -1,0 +1,235 @@
+"use strict";
+
+/**
+ * A tela do painel.
+ *
+ * Tudo vem do servidor que roda ao lado (painel/servidor.js). Aqui não há
+ * chave nenhuma: o navegador só pede e desenha.
+ */
+
+const $ = (id) => document.getElementById(id);
+
+function el(tag, props, filhos) {
+  const node = document.createElement(tag);
+  for (const [chave, valor] of Object.entries(props || {})) {
+    if (valor === null || valor === undefined) continue;
+    if (chave === "texto") node.textContent = valor;
+    else if (chave === "classe") node.className = valor;
+    else node.setAttribute(chave, valor);
+  }
+  for (const filho of [].concat(filhos || [])) {
+    if (filho) node.appendChild(typeof filho === "string" ? document.createTextNode(filho) : filho);
+  }
+  return node;
+}
+
+function limpar(node) {
+  while (node.firstChild) node.removeChild(node.firstChild);
+}
+
+async function pedir(caminho, opcoes) {
+  const resposta = await fetch(caminho, opcoes);
+  const dados = await resposta.json().catch(() => ({}));
+  if (!resposta.ok) throw new Error(dados.erro || `Deu ${resposta.status}`);
+  return dados;
+}
+
+/** Data curta, do jeito que se lê em voz alta. */
+function quando(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  const dia = d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit" });
+  const hora = d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  return `${dia} ${hora}`;
+}
+
+/* ------------------------------------------------------------------- abas */
+
+const PAGINAS = { resumo: "pagina-resumo", pessoas: "pagina-pessoas", canais: "pagina-canais" };
+
+function abrirAba(nome) {
+  for (const [chave, id] of Object.entries(PAGINAS)) $(id).hidden = chave !== nome;
+  for (const chave of Object.keys(PAGINAS)) {
+    const aba = $(`aba-${chave}`);
+    if (chave === nome) aba.dataset.agora = "sim";
+    else aba.removeAttribute("data-agora");
+  }
+  if (nome === "pessoas") carregarPessoas();
+}
+
+/* ----------------------------------------------------------------- resumo */
+
+function umNumero(valor, rotulo) {
+  return el("div", { classe: "numero" }, [
+    el("b", { texto: valor === undefined || valor === null ? "—" : String(valor) }),
+    el("span", { texto: rotulo })
+  ]);
+}
+
+async function carregarResumo() {
+  const dados = await pedir("/api/resumo");
+
+  const selo = $("selo-nuvem");
+  selo.textContent = dados.nuvem ? "nuvem ligada" : "sem chave de serviço";
+  selo.dataset.estado = dados.nuvem ? "ligada" : "apagada";
+  $("cartao-sem-nuvem").hidden = Boolean(dados.nuvem);
+
+  const caixa = $("numeros");
+  limpar(caixa);
+  caixa.appendChild(umNumero(dados.cadastros, "cadastros"));
+  caixa.appendChild(umNumero(dados.ativos1, "ativos hoje"));
+  caixa.appendChild(umNumero(dados.ativos7, "ativos em 7 dias"));
+  caixa.appendChild(umNumero(dados.ativos30, "ativos em 30 dias"));
+  caixa.appendChild(umNumero(dados.cadastrosHoje, "entraram hoje"));
+  caixa.appendChild(umNumero(dados.cadastros7, "entraram em 7 dias"));
+  caixa.appendChild(umNumero(dados.semConfirmar, "sem confirmar e-mail"));
+  caixa.appendChild(umNumero(dados.progresso, "novelas começadas"));
+  caixa.appendChild(umNumero(dados.curtidas, "curtidas"));
+  caixa.appendChild(umNumero(dados.favoritos, "favoritos"));
+  caixa.appendChild(umNumero(dados.canais, "canais na banca"));
+
+  const corpo = $("tabela-novelas").querySelector("tbody");
+  limpar(corpo);
+  const { novelas } = await pedir("/api/novelas");
+  if (!novelas.length) {
+    corpo.appendChild(
+      el("tr", null, el("td", { classe: "vazio", colspan: "2", texto: "Ninguém com conta começou novela ainda." }))
+    );
+    return;
+  }
+  for (const novela of novelas) {
+    corpo.appendChild(
+      el("tr", null, [el("td", { texto: novela.nome }), el("td", { texto: String(novela.pessoas) })])
+    );
+  }
+}
+
+/* ---------------------------------------------------------------- pessoas */
+
+async function carregarPessoas() {
+  const corpo = $("tabela-pessoas").querySelector("tbody");
+  limpar(corpo);
+  const dados = await pedir("/api/pessoas");
+
+  if (!dados.nuvem) {
+    $("resumo-pessoas").textContent = "Sem a chave de serviço no .env, esta lista não abre.";
+    return;
+  }
+
+  $("resumo-pessoas").textContent = dados.pessoas.length
+    ? `${dados.pessoas.length} ${dados.pessoas.length === 1 ? "conta" : "contas"}.`
+    : "Nenhuma conta criada até agora.";
+
+  if (!dados.pessoas.length) {
+    corpo.appendChild(
+      el("tr", null, el("td", { classe: "vazio", colspan: "4", texto: "Ninguém se cadastrou ainda." }))
+    );
+    return;
+  }
+
+  // Mais recente primeiro: é o que se quer ver ao abrir.
+  const lista = dados.pessoas.slice().sort((a, b) => new Date(b.criado) - new Date(a.criado));
+  for (const pessoa of lista) {
+    corpo.appendChild(
+      el("tr", null, [
+        el("td", { texto: pessoa.email || "—" }),
+        el("td", { texto: quando(pessoa.criado) }),
+        el("td", { texto: quando(pessoa.ultimoAcesso) }),
+        el("td", { texto: pessoa.confirmado ? "sim" : "não" })
+      ])
+    );
+  }
+}
+
+/* ------------------------------------------------------------------ banca */
+
+function desenharCanais(canais) {
+  const lista = $("lista-canais");
+  limpar(lista);
+  $("conta-canais").textContent = `${canais.length} ${canais.length === 1 ? "canal" : "canais"}`;
+
+  for (const canal of canais) {
+    const tirar = el("button", { classe: "tirar", type: "button", texto: "Tirar da banca" });
+    tirar.addEventListener("click", async () => {
+      if (!confirm(`Tirar "${canal.nome}" da banca? As novelas dele somem do app.`)) return;
+      tirar.disabled = true;
+      try {
+        const dados = await pedir("/api/canais", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: canal.id })
+        });
+        desenharCanais(dados.canais);
+        avisar(`${canal.nome} saiu da banca.`, "bom");
+      } catch (erro) {
+        avisar(erro.message, "erro");
+        tirar.disabled = false;
+      }
+    });
+
+    lista.appendChild(
+      el("li", { classe: "canal" }, [
+        canal.foto ? el("img", { src: canal.foto, alt: "", loading: "lazy" }) : el("img", { alt: "" }),
+        el("div", { classe: "canal-nome" }, [
+          el("b", { texto: canal.nome }),
+          el("span", { texto: canal.id })
+        ]),
+        tirar
+      ])
+    );
+  }
+}
+
+function avisar(texto, tipo) {
+  const node = $("aviso-canal");
+  node.textContent = texto || "";
+  if (tipo) node.setAttribute("data-tipo", tipo);
+  else node.removeAttribute("data-tipo");
+}
+
+async function carregarCanais() {
+  const { canais } = await pedir("/api/canais");
+  desenharCanais(canais);
+}
+
+/* ---------------------------------------------------------------- ligação */
+
+$("forma-canal").addEventListener("submit", async (evento) => {
+  evento.preventDefault();
+  const campo = $("campo-canal");
+  const ref = campo.value.trim();
+  if (!ref) return;
+
+  avisar("Perguntando ao YouTube quem é…");
+  const botao = evento.target.querySelector("button");
+  botao.disabled = true;
+  try {
+    const dados = await pedir("/api/canais", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ref })
+    });
+    campo.value = "";
+    desenharCanais(dados.canais);
+    avisar(`${dados.canal.nome} entrou na banca.`, "bom");
+  } catch (erro) {
+    avisar(erro.message, "erro");
+  } finally {
+    botao.disabled = false;
+  }
+});
+
+for (const nome of Object.keys(PAGINAS)) {
+  $(`aba-${nome}`).addEventListener("click", () => abrirAba(nome));
+}
+
+$("botao-atualizar").addEventListener("click", () => {
+  carregarResumo().catch((e) => console.error(e));
+  carregarCanais().catch((e) => console.error(e));
+});
+
+carregarResumo().catch((erro) => {
+  $("selo-nuvem").textContent = erro.message;
+  $("selo-nuvem").dataset.estado = "apagada";
+});
+carregarCanais().catch((erro) => avisar(erro.message, "erro"));

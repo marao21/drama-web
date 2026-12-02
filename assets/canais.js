@@ -3,14 +3,14 @@
 /**
  * A banca: os canais que o app mostra.
  *
- * Ficam aqui, no servidor, e não no aparelho de cada pessoa. Quem abre o app
- * não escolhe canal nenhum — abre e já encontra a banca pronta. Para mudar a
- * lista, mexe-se neste arquivo e publica-se de novo.
+ * Quem abre o app não escolhe canal nenhum — abre e já encontra a banca
+ * pronta. Para mudar a lista, use o painel (node painel/servidor.js) ou
+ * mexa aqui e publique de novo.
  *
  * O "uploads" é a playlist automática com tudo que o canal já postou. Está
- * guardado junto de propósito: com ele na mão, o app não precisa perguntar ao
- * YouTube quem é o canal antes de buscar as novelas, e cada abertura do app
- * sai uma chamada mais barata.
+ * guardado junto de propósito: com ele na mão, o app não precisa perguntar
+ * ao YouTube quem é o canal antes de buscar as novelas, e cada abertura do
+ * app sai uma chamada mais barata.
  */
 const CANAIS = [
   {
