@@ -45,27 +45,6 @@
       <section class="pagina" id="pagina-resumo">
         <div class="numeros" id="numeros"></div>
 
-        <div class="cartao" id="cartao-sem-nuvem" hidden>
-          <h2>Para ver quem são as pessoas</h2>
-          <p>
-            Os números acima já funcionam sem você fazer nada: o banco
-            entrega as contagens por uma função própria, guardada por uma
-            senha que mora só no seu <code>.env</code>. Apenas a
-            <b>lista de contas</b> — o e-mail de cada pessoa — depende da
-            chave de serviço, que abre o banco inteiro e por isso é secreta.
-          </p>
-          <ol>
-            <li>Abra o painel do Supabase, no projeto do MovDrama.</li>
-            <li>Vá em <b>Project settings → API keys</b>.</li>
-            <li>Copie a chave <b>service_role</b> (a secreta, não a publishable).</li>
-            <li>
-              No arquivo <code>.env</code>, acrescente a linha:<br />
-              <code>SUPABASE_SERVICE_KEY=<i>cole aqui</i></code>
-            </li>
-            <li>Feche e abra o painel de novo.</li>
-          </ol>
-        </div>
-
         <div class="cartao">
           <h2>Novelas que estão sendo vistas</h2>
           <p class="fraco">Contado por quem tem conta — é o que o nosso banco enxerga.</p>

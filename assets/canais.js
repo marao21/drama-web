@@ -108,6 +108,22 @@ const CANAIS = [
     uploads: "UUha_flZyWH8pu-14DbUIyKw",
     foto:
       "https://yt3.ggpht.com/N4G_tW8D6-SGfh9xTCLiRwTS7eFRr_zrvInbdudW3e1vDkH_bQ87jWwV9qw78v3JsDd-1vHfMg=s800-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    tipo: "canal",
+    id: "UCKAH7rpdqhprfzvv4cB5CJA",
+    nome: "阿满讲故事Drama",
+    uploads: "UUKAH7rpdqhprfzvv4cB5CJA",
+    foto:
+      "https://yt3.ggpht.com/nw_-_QViGH2Y2pYbXGyrJROg8V_zc_Ri-M6Wxj7kSMuN3Cv1qzoMo-qVQOjOI2WZ_6KNztDXMrc=s800-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    tipo: "canal",
+    id: "UCpatjnnqUU3ATzsLsPtwFNw",
+    nome: "Northframe Original Minidrama",
+    uploads: "UUpatjnnqUU3ATzsLsPtwFNw",
+    foto:
+      "https://yt3.ggpht.com/IAatZRSxtBS-QSwpRNiPsyraJ9s9P4U_Cy2M5HzqAJEubH1VXa4X1icTKxTqgHvH8PcqCQcZ6Q=s800-c-k-c0x00ffffff-no-rj"
   }
 ];
 

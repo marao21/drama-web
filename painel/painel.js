@@ -88,9 +88,7 @@ async function carregarResumo() {
   const selo = $("selo-nuvem");
   selo.textContent = dados.nuvem ? "nuvem ligada" : dados.numeros ? "números ligados" : "nuvem apagada";
   selo.dataset.estado = dados.nuvem || dados.numeros ? "ligada" : "apagada";
-  // O cartão da chave de serviço só fala do que ela destrava: a lista de
-  // pessoas. Os números já chegam sem ela.
-  $("cartao-sem-nuvem").hidden = Boolean(dados.nuvem);
+
 
   const caixa = $("numeros");
   limpar(caixa);
@@ -131,13 +129,16 @@ async function carregarPessoas() {
 
   if (!dados.nuvem) {
     $("resumo-pessoas").textContent =
-      "Os números do resumo já funcionam. Esta lista — quem são as pessoas — é a única coisa que pede a chave de serviço no .env.";
+      dados.erro || "A nuvem não respondeu. Confira a internet e aperte Atualizar.";
+    corpo.appendChild(
+      el("tr", null, el("td", { classe: "vazio", colspan: "4", texto: "Não deu para consultar agora." }))
+    );
     return;
   }
 
   $("resumo-pessoas").textContent = dados.pessoas.length
     ? `${dados.pessoas.length} ${dados.pessoas.length === 1 ? "conta" : "contas"}.`
-    : "Nenhuma conta criada até agora.";
+    : "Ninguém se cadastrou ainda. Assim que a primeira pessoa criar conta, ela aparece aqui.";
 
   if (!dados.pessoas.length) {
     corpo.appendChild(

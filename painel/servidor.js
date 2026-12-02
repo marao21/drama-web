@@ -221,6 +221,22 @@ function temNumeros() {
   return Boolean(nuvemUrl() && chaveAnon() && senhaDoPainel());
 }
 
+/** A lista de contas pela mesma função guardada por senha. */
+async function pessoasPelaFuncao() {
+  const chave = chaveAnon();
+  const resposta = await fetch(`${nuvemUrl()}/rest/v1/rpc/painel_pessoas`, {
+    method: "POST",
+    headers: {
+      apikey: chave,
+      Authorization: `Bearer ${chave}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ senha: senhaDoPainel() })
+  });
+  if (!resposta.ok) throw new Error(`A nuvem respondeu ${resposta.status}`);
+  return resposta.json();
+}
+
 async function numerosPelaFuncao() {
   const chave = chaveAnon();
   const resposta = await fetch(`${nuvemUrl()}/rest/v1/rpc/painel_numeros`, {
@@ -489,8 +505,15 @@ const servidor = http.createServer(async (req, res) => {
     if (url.pathname === "/api/resumo") return responder(res, 200, await resumo());
 
     if (url.pathname === "/api/pessoas") {
-      if (!temNuvem()) return responder(res, 200, { pessoas: [], nuvem: false });
-      return responder(res, 200, { pessoas: await pessoas(), nuvem: true });
+      // A chave de serviço, quando existe, é o caminho de casa. Sem ela, a
+      // função guardada por senha entrega a mesma lista — e só ela.
+      if (temNuvem()) return responder(res, 200, { pessoas: await pessoas(), nuvem: true });
+      if (!temNumeros()) return responder(res, 200, { pessoas: [], nuvem: false });
+      try {
+        return responder(res, 200, { pessoas: await pessoasPelaFuncao(), nuvem: true, porFuncao: true });
+      } catch (erro) {
+        return responder(res, 200, { pessoas: [], nuvem: false, erro: erro.message });
+      }
     }
 
     if (url.pathname === "/api/novelas") return responder(res, 200, { novelas: await maisVistas() });
