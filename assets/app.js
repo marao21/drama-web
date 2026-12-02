@@ -89,10 +89,20 @@ function simples(texto) {
     .replace(/[̀-ͯ]/g, "");
 }
 
-/** Em que prateleiras essa novela entra (pode ser mais de uma, ou nenhuma). */
+/**
+ * Em que prateleiras essa novela entra (pode ser mais de uma, ou nenhuma).
+ *
+ * A conta fica guardada na própria novela. Sem isso, desenhar os filtros
+ * percorria sessenta palavras em duas mil e trezentos títulos toda vez que
+ * a tela era redesenhada — sozinho, isso custava 167 ms por redesenho.
+ */
 function categoriasDa(serie) {
+  if (serie.categorias) return serie.categorias;
   const texto = simples(`${serie.titulo} ${serie.descricao || ""}`);
-  return CATEGORIAS.filter((cat) => cat.palavras.some((p) => texto.includes(p))).map((c) => c.nome);
+  serie.categorias = CATEGORIAS.filter((cat) => cat.palavras.some((p) => texto.includes(p))).map(
+    (c) => c.nome
+  );
+  return serie.categorias;
 }
 
 /**
@@ -770,6 +780,18 @@ function calcularLimiteEmAlta() {
   estado.limiteEmAlta = Math.max(corte, EM_ALTA_PISO);
 }
 
+/**
+ * Quantos cartazes a banca desenha de uma vez.
+ *
+ * A banca tem mais de duas mil novelas. Desenhar todas custava trinta mil
+ * nós na página e quase dois segundos de travada a cada filtro, a cada letra
+ * digitada na busca e a cada volta para a home. Ninguém rola duas mil capas:
+ * desenha-se o que cabe na tela e o resto entra conforme a pessoa desce.
+ */
+const MOSTRAR_POR_VEZ = 60;
+
+let olheiroDaRolagem = null;
+
 function desenharInicio() {
   calcularLimiteEmAlta();
   desenharFiltros();
@@ -779,6 +801,7 @@ function desenharInicio() {
 
   const grade = $("grade");
   limpar(grade);
+  estado.mostrando = 0;
 
   const lista = seriesNaTela();
   $("titulo-grade").textContent = estado.busca
@@ -787,7 +810,8 @@ function desenharInicio() {
       ? `Minha lista (${lista.length})`
       : `Novelas (${lista.length})`;
 
-  for (const serie of lista) grade.appendChild(cartaoDeSerie(serie));
+  encherAGrade(lista);
+  olharOFimDaGrade(lista);
 
   // Canal grande não cabe numa varredura só: o botão continua de onde parou.
   $("botao-mais-series").hidden = estado.pendentes.length === 0;
@@ -802,6 +826,47 @@ function desenharInicio() {
           : "Nenhuma novela ainda. Tente de novo daqui a pouco."
     );
   }
+}
+
+/** Põe o próximo punhado de cartazes no fim da grade. */
+function encherAGrade(lista) {
+  const grade = $("grade");
+  const ate = Math.min(lista.length, estado.mostrando + MOSTRAR_POR_VEZ);
+  // Um fragmento só: a página é tocada uma vez, não sessenta.
+  const lote = document.createDocumentFragment();
+  for (let i = estado.mostrando; i < ate; i++) lote.appendChild(cartaoDeSerie(lista[i]));
+  grade.appendChild(lote);
+  estado.mostrando = ate;
+  return ate < lista.length;
+}
+
+/**
+ * Enquanto o fim da grade estiver à vista, chega mais um punhado.
+ *
+ * O observador olha a sentinela no pé da grade. Rolar até lá traz o lote
+ * seguinte; parar de rolar não custa nada, porque não há relógio correndo.
+ */
+function olharOFimDaGrade(lista) {
+  if (olheiroDaRolagem) olheiroDaRolagem.disconnect();
+  const sentinela = $("fim-da-grade");
+  if (!sentinela) return;
+
+  sentinela.hidden = estado.mostrando >= lista.length;
+  if (sentinela.hidden) return;
+
+  olheiroDaRolagem = new IntersectionObserver(
+    (entradas) => {
+      if (!entradas.some((e) => e.isIntersecting)) return;
+      const temMais = encherAGrade(lista);
+      if (!temMais) {
+        sentinela.hidden = true;
+        olheiroDaRolagem.disconnect();
+      }
+    },
+    // Começa a encher antes de a pessoa chegar no fim, para não ver buraco.
+    { rootMargin: "600px" }
+  );
+  olheiroDaRolagem.observe(sentinela);
 }
 
 function desenharSerie() {

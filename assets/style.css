@@ -136,6 +136,12 @@ body[data-tela="boas-vindas"] .topo {
   background: #35d07f;
 }
 
+/* O pé da grade: invisível, só serve de aviso de que é hora de desenhar
+   mais cartazes. Precisa de altura, senão nunca entra em cena. */
+.fim-da-grade {
+  height: 1px;
+}
+
 /* ---------- rodapé: onde se anda no app ---------- */
 
 .rodape {
