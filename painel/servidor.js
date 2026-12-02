@@ -17,16 +17,81 @@
  */
 
 const http = require("http");
+const os = require("os");
 const fs = require("fs");
 const path = require("path");
 
-const RAIZ = path.join(__dirname, "..");
 const PORTA = Number(process.env.PORTA_PAINEL || 4100);
 
-const YouTube = require(path.join(RAIZ, "assets", "youtube.js"));
+// Onde fica anotada a pasta do projeto, para o programa não perguntar duas
+// vezes. Mora na pasta da pessoa, fora do projeto: o programa pode estar
+// instalado em Arquivos de Programas, onde não se escreve.
+const ANOTACAO = path.join(os.homedir(), ".movdrama-painel.json");
 
-/** Lê o .env sem depender de biblioteca, igual ao resto do projeto. */
+function lerAnotacao() {
+  try {
+    return JSON.parse(fs.readFileSync(ANOTACAO, "utf8"));
+  } catch (e) {
+    return {};
+  }
+}
+
+function anotar(dados) {
+  fs.writeFileSync(ANOTACAO, JSON.stringify(dados, null, 2), "utf8");
+}
+
+/** Uma pasta só serve se tiver a banca dentro: é o que o painel edita. */
+function ehProjeto(pasta) {
+  return Boolean(pasta) && fs.existsSync(path.join(pasta, "assets", "canais.js"));
+}
+
+/**
+ * Acha a pasta do projeto.
+ *
+ * Pela ordem: o que a pessoa já apontou, o que veio por variável, a pasta de
+ * cima (que é o caso de rodar pelo node), de onde o programa foi aberto e,
+ * por fim, a pasta onde o terminal está. Não achando, o painel abre mesmo
+ * assim e pergunta — é melhor perguntar do que abrir uma tela morta.
+ */
+function acharRaiz() {
+  const tentativas = [];
+  const anotado = lerAnotacao().projeto;
+  if (anotado) tentativas.push(anotado);
+  if (process.env.MOVDRAMA_PROJETO) tentativas.push(process.env.MOVDRAMA_PROJETO);
+
+  const subindo = (de) => {
+    let aqui = de;
+    for (let i = 0; i < 5 && aqui; i++) {
+      tentativas.push(aqui);
+      const acima = path.dirname(aqui);
+      if (acima === aqui) break;
+      aqui = acima;
+    }
+  };
+  subindo(path.join(__dirname, ".."));
+  if (process.env.PORTABLE_EXECUTABLE_DIR) subindo(process.env.PORTABLE_EXECUTABLE_DIR);
+  subindo(path.dirname(process.execPath));
+  tentativas.push(process.cwd());
+
+  return tentativas.find(ehProjeto) || null;
+}
+
+let RAIZ = acharRaiz();
+
+/**
+ * O módulo do YouTube e as chaves moram no projeto, que pode só ser
+ * apontado depois que o painel já está aberto. Por isso nada disso é
+ * carregado na partida: é buscado na hora em que se precisa.
+ */
+function youtube() {
+  const caminho = path.join(RAIZ, "assets", "youtube.js");
+  delete require.cache[require.resolve(caminho)];
+  return require(caminho);
+}
+
+/** Lê o .env do projeto sem depender de biblioteca, igual ao resto daqui. */
 function lerEnv() {
+  if (!RAIZ) return {};
   const arquivo = path.join(RAIZ, ".env");
   const valores = {};
   if (!fs.existsSync(arquivo)) return valores;
@@ -43,19 +108,23 @@ function lerEnv() {
   return valores;
 }
 
-const env = lerEnv();
-const CHAVE_YOUTUBE = env.YOUTUBE_API_KEY || "";
-const NUVEM = (env.SUPABASE_URL || "").replace(/\/+$/, "");
-const CHAVE_SERVICO = env.SUPABASE_SERVICE_KEY || "";
-
-const ARQUIVO_CANAIS = path.join(RAIZ, "assets", "canais.js");
+// Relidas a cada pedido: trocar a chave no .env passa a valer sem fechar o
+// painel, e a pasta do projeto pode ser apontada depois de ele abrir.
+const chaveYoutube = () => lerEnv().YOUTUBE_API_KEY || "";
+const nuvemUrl = () => (lerEnv().SUPABASE_URL || "").replace(/\/+$/, "");
+const chaveServico = () => lerEnv().SUPABASE_SERVICE_KEY || "";
+const chaveAnon = () => lerEnv().SUPABASE_ANON_KEY || "";
+const senhaDoPainel = () => lerEnv().PAINEL_SENHA || "";
+const arquivoCanais = () => path.join(RAIZ, "assets", "canais.js");
 
 /* ---------------------------------------------------------------- a banca */
 
 /** Lê a banca do arquivo, sempre do disco: o painel edita e relê. */
 function lerCanais() {
-  delete require.cache[require.resolve(ARQUIVO_CANAIS)];
-  return require(ARQUIVO_CANAIS).CANAIS;
+  if (!RAIZ) return [];
+  const caminho = arquivoCanais();
+  delete require.cache[require.resolve(caminho)];
+  return require(caminho).CANAIS;
 }
 
 /**
@@ -103,21 +172,50 @@ if (typeof module !== "undefined" && module.exports) module.exports = { CANAIS }
 else if (typeof window !== "undefined") window.CANAIS = CANAIS;
 `;
 
-  fs.writeFileSync(ARQUIVO_CANAIS, cabecalho + corpo + rodape, "utf8");
+  fs.writeFileSync(arquivoCanais(), cabecalho + corpo + rodape, "utf8");
 }
 
 /* ----------------------------------------------------------------- a nuvem */
 
+/** Com a chave de serviço o painel vê tudo, inclusive quem são as pessoas. */
 function temNuvem() {
-  return Boolean(NUVEM && CHAVE_SERVICO);
+  return Boolean(nuvemUrl() && chaveServico());
+}
+
+/**
+ * O caminho sem chave de serviço: o banco entrega só as contagens.
+ *
+ * A chave de serviço abre o banco inteiro, e pedir que ela viaje até aqui
+ * era muito trabalho para ver sete números. Então existe no banco uma
+ * função que devolve contagem e mais nada — nenhum e-mail, nenhum id,
+ * nenhuma linha — guardada por uma senha que só mora neste .env.
+ */
+function temNumeros() {
+  return Boolean(nuvemUrl() && chaveAnon() && senhaDoPainel());
+}
+
+async function numerosPelaFuncao() {
+  const chave = chaveAnon();
+  const resposta = await fetch(`${nuvemUrl()}/rest/v1/rpc/painel_numeros`, {
+    method: "POST",
+    headers: {
+      apikey: chave,
+      Authorization: `Bearer ${chave}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ senha: senhaDoPainel() })
+  });
+  if (!resposta.ok) throw new Error(`A nuvem respondeu ${resposta.status}`);
+  return resposta.json();
 }
 
 async function naNuvem(caminho, opcoes = {}) {
-  const resposta = await fetch(`${NUVEM}${caminho}`, {
+  const chave = chaveServico();
+  const resposta = await fetch(`${nuvemUrl()}${caminho}`, {
     ...opcoes,
     headers: {
-      apikey: CHAVE_SERVICO,
-      Authorization: `Bearer ${CHAVE_SERVICO}`,
+      apikey: chave,
+      Authorization: `Bearer ${chave}`,
       "Content-Type": "application/json",
       ...(opcoes.headers || {})
     }
@@ -172,8 +270,17 @@ function contarDesde(lista, campo, dias) {
 
 async function resumo() {
   const canais = lerCanais();
-  const base = { canais: canais.length, nuvem: temNuvem() };
-  if (!temNuvem()) return base;
+  const base = { canais: canais.length, nuvem: temNuvem(), numeros: temNumeros(), projeto: RAIZ };
+
+  // Sem a chave de serviço, os números ainda vêm — pela função do banco.
+  if (!temNuvem()) {
+    if (!temNumeros()) return base;
+    try {
+      return { ...base, ...(await numerosPelaFuncao()) };
+    } catch (erro) {
+      return { ...base, erroNumeros: erro.message };
+    }
+  }
 
   const lista = await pessoas();
   const [progresso, curtidas, favoritos] = await Promise.all([
@@ -232,7 +339,11 @@ function servirArquivo(res, nome) {
     res.writeHead(404).end("não achei");
     return;
   }
-  res.writeHead(200, { "Content-Type": TIPOS[path.extname(arquivo)] || "application/octet-stream" });
+  res.writeHead(200, {
+    "Content-Type": TIPOS[path.extname(arquivo)] || "application/octet-stream",
+    // Nada de cache: versão nova do painel tem de aparecer na primeira volta.
+    "Cache-Control": "no-store"
+  });
   res.end(fs.readFileSync(arquivo));
 }
 
@@ -254,6 +365,22 @@ const servidor = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORTA}`);
 
   try {
+    // Sem projeto apontado não há o que mostrar: a tela pede a pasta.
+    if (url.pathname === "/api/projeto" && req.method === "POST") {
+      const corpo = await lerCorpo(req);
+      const pasta = String(corpo.pasta || "").trim().replace(/[\/]+$/, "");
+      if (!ehProjeto(pasta)) {
+        return responder(res, 400, { erro: "Não achei assets/canais.js nessa pasta." });
+      }
+      RAIZ = pasta;
+      anotar({ ...lerAnotacao(), projeto: pasta });
+      return responder(res, 200, { projeto: RAIZ });
+    }
+
+    if (!RAIZ && url.pathname.startsWith("/api/")) {
+      return responder(res, 200, { semProjeto: true, canais: [], pessoas: [], novelas: [] });
+    }
+
     if (url.pathname === "/api/resumo") return responder(res, 200, await resumo());
 
     if (url.pathname === "/api/pessoas") {
@@ -271,9 +398,10 @@ const servidor = http.createServer(async (req, res) => {
       const corpo = await lerCorpo(req);
       const ref = String(corpo.ref || "").trim();
       if (!ref) return responder(res, 400, { erro: "Faltou o endereço ou o @ do canal." });
-      if (!CHAVE_YOUTUBE) return responder(res, 400, { erro: "Sem YOUTUBE_API_KEY no .env." });
+      const chave = chaveYoutube();
+      if (!chave) return responder(res, 400, { erro: "Sem YOUTUBE_API_KEY no .env do projeto." });
 
-      const achado = await YouTube.acharCanal(ref, CHAVE_YOUTUBE);
+      const achado = await youtube().acharCanal(ref, chave);
       const canais = lerCanais();
       if (canais.some((c) => c.id === achado.id)) {
         return responder(res, 409, { erro: `${achado.nome} já está na banca.` });
@@ -302,7 +430,18 @@ const servidor = http.createServer(async (req, res) => {
   }
 });
 
+// Painel já aberto? A porta estará ocupada por ele. Não é motivo para o
+// programa morrer: a janela se liga no painel que já está de pé.
+servidor.on("error", (erro) => {
+  if (erro.code === "EADDRINUSE") {
+    console.log(`Já havia um painel em http://localhost:${PORTA}; usando esse.`);
+    return;
+  }
+  throw erro;
+});
+
 servidor.listen(PORTA, "127.0.0.1", () => {
   console.log(`Painel do MovDrama em http://localhost:${PORTA}`);
+  console.log(RAIZ ? `Projeto: ${RAIZ}` : "Sem projeto apontado: o painel vai perguntar onde ele está.");
   console.log(temNuvem() ? "Nuvem ligada: a lista de pessoas vai aparecer." : "Sem SUPABASE_SERVICE_KEY no .env: a parte de pessoas fica apagada.");
 });

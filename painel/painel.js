@@ -66,12 +66,30 @@ function umNumero(valor, rotulo) {
   ]);
 }
 
+/** Sem pasta apontada o painel não tem o que mostrar: só a pergunta. */
+function pedirAPasta(ligado) {
+  $("pagina-projeto").hidden = !ligado;
+  document.querySelector(".abas").hidden = ligado;
+  if (ligado) for (const id of Object.values(PAGINAS)) $(id).hidden = true;
+}
+
 async function carregarResumo() {
   const dados = await pedir("/api/resumo");
 
+  if (dados.semProjeto) {
+    pedirAPasta(true);
+    const selo = $("selo-nuvem");
+    selo.textContent = "falta apontar a pasta";
+    selo.dataset.estado = "apagada";
+    return;
+  }
+  pedirAPasta(false);
+
   const selo = $("selo-nuvem");
-  selo.textContent = dados.nuvem ? "nuvem ligada" : "sem chave de serviço";
-  selo.dataset.estado = dados.nuvem ? "ligada" : "apagada";
+  selo.textContent = dados.nuvem ? "nuvem ligada" : dados.numeros ? "números ligados" : "nuvem apagada";
+  selo.dataset.estado = dados.nuvem || dados.numeros ? "ligada" : "apagada";
+  // O cartão da chave de serviço só fala do que ela destrava: a lista de
+  // pessoas. Os números já chegam sem ela.
   $("cartao-sem-nuvem").hidden = Boolean(dados.nuvem);
 
   const caixa = $("numeros");
@@ -112,7 +130,8 @@ async function carregarPessoas() {
   const dados = await pedir("/api/pessoas");
 
   if (!dados.nuvem) {
-    $("resumo-pessoas").textContent = "Sem a chave de serviço no .env, esta lista não abre.";
+    $("resumo-pessoas").textContent =
+      "Os números do resumo já funcionam. Esta lista — quem são as pessoas — é a única coisa que pede a chave de serviço no .env.";
     return;
   }
 
@@ -188,11 +207,31 @@ function avisar(texto, tipo) {
 }
 
 async function carregarCanais() {
-  const { canais } = await pedir("/api/canais");
-  desenharCanais(canais);
+  const dados = await pedir("/api/canais");
+  if (dados.semProjeto) return;
+  desenharCanais(dados.canais);
 }
 
 /* ---------------------------------------------------------------- ligação */
+
+$("forma-projeto").addEventListener("submit", async (evento) => {
+  evento.preventDefault();
+  const aviso = $("aviso-projeto");
+  aviso.textContent = "Conferindo…";
+  aviso.removeAttribute("data-tipo");
+  try {
+    await pedir("/api/projeto", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pasta: $("campo-projeto").value.trim() })
+    });
+    await carregarResumo();
+    await carregarCanais();
+  } catch (erro) {
+    aviso.textContent = erro.message;
+    aviso.setAttribute("data-tipo", "erro");
+  }
+});
 
 $("forma-canal").addEventListener("submit", async (evento) => {
   evento.preventDefault();

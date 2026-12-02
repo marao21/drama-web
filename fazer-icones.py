@@ -163,3 +163,50 @@ for pasta, (largura, altura) in ABERTURAS.items():
     selo = icone_cheio(round(lado), "quadrado")
     tela.alpha_composite(selo, (round((largura - lado) / 2), round((altura - lado) / 2)))
     gravar(tela, f"android/app/src/main/res/{pasta}/splash.png")
+
+
+# ---- o ícone do painel
+#
+# A mesma figura do app, para não parecerem dois produtos, com uma engrenagem
+# no canto dizendo que ali é a sala de controle, e não o app de assistir.
+def engrenagem(pintor, cx, cy, raio, cor):
+    """Roda dentada simples: um círculo com dentes e um furo no meio."""
+    import math
+
+    dentes = 7
+    for i in range(dentes):
+        a = (2 * math.pi / dentes) * i
+        largura = raio * 0.38
+        px = cx + math.cos(a) * raio * 0.92
+        py = cy + math.sin(a) * raio * 0.92
+        pintor.ellipse([px - largura / 2, py - largura / 2, px + largura / 2, py + largura / 2], fill=cor)
+    pintor.ellipse([cx - raio * 0.78, cy - raio * 0.78, cx + raio * 0.78, cy + raio * 0.78], fill=cor)
+    furo = raio * 0.3
+    pintor.ellipse([cx - furo, cy - furo, cx + furo, cy + furo], fill=(0, 0, 0, 0))
+
+
+def icone_do_painel(tamanho):
+    tela = icone_cheio(tamanho, "quadrado")
+    selo = Image.new("RGBA", (tamanho, tamanho), (0, 0, 0, 0))
+    pintor = ImageDraw.Draw(selo)
+
+    # O selo fica no canto de baixo à direita, sobre um disco escuro: assim a
+    # engrenagem se lê mesmo em cima do degradê claro.
+    raio = tamanho * 0.115
+    cx = tamanho * 0.775
+    cy = tamanho * 0.775
+    disco = raio * 1.5
+    pintor.ellipse([cx - disco, cy - disco, cx + disco, cy + disco], fill=(11, 11, 16, 255))
+    engrenagem(pintor, cx, cy, raio, (255, 255, 255, 255))
+
+    tela.alpha_composite(selo)
+    return tela
+
+
+gravar(icone_do_painel(512), "painel/icone-painel.png")
+
+# O Windows quer .ico, com todos os tamanhos dentro do mesmo arquivo.
+ico = icone_do_painel(256)
+caminho_ico = os.path.join(RAIZ, "painel", "icone-painel.ico")
+ico.save(caminho_ico, "ICO", sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+print("painel/icone-painel.ico")

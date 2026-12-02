@@ -1,0 +1,32 @@
+{
+  "appId": "com.movdrama.painel",
+  "productName": "Painel MovDrama",
+  "directories": {
+    "output": "dist"
+  },
+  "files": [
+    "painel/**/*",
+    "assets/youtube.js",
+    "package.json"
+  ],
+  "win": {
+    "target": [
+      {
+        "target": "nsis",
+        "arch": [
+          "x64"
+        ]
+      }
+    ],
+    "icon": "painel/icone-painel.ico"
+  },
+  "compression": "normal",
+  "nsis": {
+    "oneClick": true,
+    "perMachine": false,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "Painel MovDrama",
+    "artifactName": "Instalar Painel MovDrama.exe"
+  }
+}

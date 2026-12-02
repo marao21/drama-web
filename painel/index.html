@@ -23,17 +23,36 @@
     </nav>
 
     <main>
+      <!-- 0. Sem projeto apontado -->
+      <section class="pagina" id="pagina-projeto" hidden>
+        <div class="cartao">
+          <h2>Onde está a pasta do MovDrama?</h2>
+          <p>
+            O painel edita os arquivos do projeto — a banca de canais mora em
+            <code>assets/canais.js</code>, e as chaves no <code>.env</code>.
+            Diga uma vez onde essa pasta fica; o programa anota e não pergunta
+            mais.
+          </p>
+          <form class="linha" id="forma-projeto">
+            <input id="campo-projeto" type="text" placeholder="C:\Users\voce\Documents\drama-web" autocomplete="off" />
+            <button class="botao-forte" type="submit">Usar esta pasta</button>
+          </form>
+          <p class="aviso" id="aviso-projeto" role="status"></p>
+        </div>
+      </section>
+
       <!-- 1. Resumo -->
       <section class="pagina" id="pagina-resumo">
         <div class="numeros" id="numeros"></div>
 
         <div class="cartao" id="cartao-sem-nuvem" hidden>
-          <h2>Falta a chave de serviço</h2>
+          <h2>Para ver quem são as pessoas</h2>
           <p>
-            Os números de pessoas vêm do Supabase, e só a chave de serviço
-            enxerga a lista de contas. Ela é secreta: não vai para o
-            repositório nem para o APK, fica só no seu
-            <code>.env</code>.
+            Os números acima já funcionam sem você fazer nada: o banco
+            entrega as contagens por uma função própria, guardada por uma
+            senha que mora só no seu <code>.env</code>. Apenas a
+            <b>lista de contas</b> — o e-mail de cada pessoa — depende da
+            chave de serviço, que abre o banco inteiro e por isso é secreta.
           </p>
           <ol>
             <li>Abra o painel do Supabase, no projeto do MovDrama.</li>

@@ -1,12 +1,14 @@
 {
   "name": "drama-web",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "App de novelinhas de drama em episodios: capas em grade e play no player oficial do YouTube.",
   "scripts": {
     "dev": "node dev-server.js",
     "apk": "node montar-apk.js && npx cap sync android && cd android && gradlew.bat assembleDebug",
-    "painel": "node painel/servidor.js"
+    "painel": "node painel/servidor.js",
+    "painel:janela": "electron .",
+    "painel:exe": "electron-builder --win --config electron-builder.json"
   },
   "engines": {
     "node": ">=20"
@@ -16,6 +18,9 @@
     "@capacitor/core": "^9.0.0"
   },
   "devDependencies": {
-    "@capacitor/cli": "^9.0.0"
-  }
+    "@capacitor/cli": "^9.0.0",
+    "electron": "^45.6.0",
+    "electron-builder": "^26.18.0"
+  },
+  "main": "painel/janela.js"
 }

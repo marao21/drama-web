@@ -84,6 +84,14 @@ const CANAIS = [
     uploads: "UUzet8rYNRU2Z2W3NGInAyig",
     foto:
       "https://yt3.ggpht.com/lYhZG7oHRjKcHsVw6pVVLiR7vBT8xSyu9eWntwuZiGqg5ZX3qjDfCO1zLhUYG0b0As8OFi8906I=s800-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    tipo: "canal",
+    id: "UCTeoJrO4_Bc3pECbpdn76yQ",
+    nome: "Drama Romance Doce - Português",
+    uploads: "UUTeoJrO4_Bc3pECbpdn76yQ",
+    foto:
+      "https://yt3.ggpht.com/uhH_WNt6I5Gykm1JGoxWGOqXijGbpSUZlf_uV5WeLgwo7Sv3yqlnW1TtnEXTLYBqrCp3FW0dCA=s800-c-k-c0x00ffffff-no-rj"
   }
 ];
 
