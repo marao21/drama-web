@@ -156,6 +156,14 @@ const CANAIS = [
     uploads: "UUmj4maLnK_K6SicgTRZuRiQ",
     foto:
       "https://yt3.ggpht.com/g5EF1haH8mzfwJlcer-2CCgUJII9sdHEe5JglvbAuayPfkj5AEstBOY8rq00hAvcmsseWGxhjWA=s800-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    tipo: "canal",
+    id: "UCISvzB1qVsmto_6fEeXYX0Q",
+    nome: "DRAMA BOX BRASIL",
+    uploads: "UUISvzB1qVsmto_6fEeXYX0Q",
+    foto:
+      "https://yt3.ggpht.com/8QM9CRb8bfKGt2-Nh99OHMRB7h4abP4mPrAxou1OmunxqzdfplS-vBH_vEWOXmR_GDeeTbTLQw=s800-c-k-c0x00ffffff-no-rj"
   }
 ];
 
