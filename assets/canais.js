@@ -156,6 +156,14 @@ const CANAIS = [
     uploads: "UUmj4maLnK_K6SicgTRZuRiQ",
     foto:
       "https://yt3.ggpht.com/g5EF1haH8mzfwJlcer-2CCgUJII9sdHEe5JglvbAuayPfkj5AEstBOY8rq00hAvcmsseWGxhjWA=s800-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    tipo: "canal",
+    id: "UCF-yHmXbMKxxTPD9gD4o8zw",
+    nome: "Dark Age Datacore",
+    uploads: "UUF-yHmXbMKxxTPD9gD4o8zw",
+    foto:
+      "https://yt3.ggpht.com/8MfWsD2Kwmpp6jkrfkcQcsfltux2sjMvmkAK9rmkgQuaC2akRKelTi9h3EcmRKEp2Ru-WaEscg=s800-c-k-c0x00ffffff-no-rj"
   }
 ];
 
