@@ -1,0 +1,92 @@
+Crie um aplicativo Android de drama vertical chamado MovDrama, no estilo
+ReelShort. O app não guarda vídeo nenhum: ele lê uma lista de canais do
+Supabase e busca os vídeos na API do YouTube na hora.
+
+CHAVES (troque pelos valores reais antes de enviar)
+  YOUTUBE_API_KEY = SUA_CHAVE_YOUTUBE
+  SUPABASE_URL    = https://kvimkzcvwbhrqllnxhsm.supabase.co
+  SUPABASE_ANON   = SUA_CHAVE_ANON
+
+1) A LISTA DE CANAIS — leia SEMPRE na abertura do app, nunca deixe fixa no
+   código. É isso que faz um canal novo aparecer sem reinstalar o app.
+
+   GET {SUPABASE_URL}/rest/v1/canais?select=id,nome,uploads,foto&order=ordem
+   Headers: apikey: {SUPABASE_ANON} | Authorization: Bearer {SUPABASE_ANON}
+
+   Resposta: [{ id, nome, uploads, foto }]. O campo "uploads" é a playlist
+   automática do canal (começa com UU). Se a chamada falhar, siga com a
+   última lista que o app tiver guardado, para funcionar sem internet.
+
+2) OS VÍDEOS — para cada canal, usando o "uploads" dele:
+
+   GET https://www.googleapis.com/youtube/v3/playlistItems
+       ?part=snippet,contentDetails&playlistId={uploads}&maxResults=50
+       &key={YOUTUBE_API_KEY}
+
+   Use contentDetails.videoId, snippet.title, snippet.thumbnails e
+   contentDetails.videoPublishedAt. Para mais páginas, passe pageToken com
+   o nextPageToken. Descarte títulos "Private video" e "Deleted video".
+
+3) DURAÇÃO E VISUALIZAÇÕES — junte até 50 ids numa chamada só:
+
+   GET https://www.googleapis.com/youtube/v3/videos
+       ?part=contentDetails,statistics&id={id1,id2,...}&key={YOUTUBE_API_KEY}
+
+   contentDetails.duration vem em ISO 8601 (PT1H35M58S): converta para
+   segundos. statistics.viewCount é o número que aparece no cartaz.
+
+4) EPISÓDIOS — cada vídeo é uma novela inteira, de uma hora e meia ou mais.
+   Sirva em capítulos de 2 a 5 minutos, cortados a partir da duração, nunca
+   exatamente 2 nem 5 minutos. O corte tem de ser IGUAL em qualquer
+   aparelho, senão "parei no episódio 12" aponta para outra cena em cada
+   celular; por isso o sorteio nasce de um número tirado do id do vídeo:
+
+   EP_MIN=125s, EP_MAX=295s, EP_ALVO=205s
+   n = round(total/EP_ALVO); aumente n enquanto total/n > EP_MAX;
+   diminua n (até 1) enquanto total/n < EP_MIN.
+   Sorteio repetível (FNV-1a + xorshift32 com semente = hash do videoId):
+     h=2166136261; para cada letra: h^=codigo; h=h*16777619 (32 bits)
+     x=h; x^=x<<13; x^=x>>>17; x^=x<<5; devolve x/4294967296
+   Para cada capítulo i (menos o último), com "sobra" = o que falta e
+   "faltam" = quantos ainda virão:
+     piso = max(EP_MIN, ceil(sobra - faltam*EP_MAX))
+     teto = min(EP_MAX, floor(sobra - faltam*EP_MIN))
+     duração = piso + floor(sorteio() * (teto - piso + 1))
+   O último capítulo leva o resto.
+
+   Tocar o episódio N é dar play no mesmo vídeo a partir de "inicio" e
+   passar ao próximo ao chegar em "fim".
+
+5) TOCAR — use o player oficial embutido do YouTube (IFrame Player API),
+   com videoId e segundo de início. playerVars: autoplay 1, playsinline 1,
+   rel 0, controls 0, iv_load_policy 3, disablekb 1, cc_load_policy 0 (sem
+   legenda; chame também unloadModule("captions") quando o vídeo começar).
+
+   NÃO cubra nem esconda a identificação do player (logo do YouTube, nome
+   do canal, botão de compartilhar, que aparecem com o vídeo pausado). Os
+   termos da API proíbem e a punição é o cancelamento da chave, que derruba
+   o app inteiro. Se quiser evitar essa tela, faça o toque rápido NÃO
+   pausar: pausar só com toque longo.
+
+6) AS TELAS, de celular (uma coluna estreita, fundo #0b0b10, destaque
+   #ff2e63):
+   - Início: busca no topo; fileira "Continuar assistindo"; "Top 10 de
+     hoje" com o número grande atrás do cartaz; "Em alta"; e a grade de
+     todas as novelas, 3 cartazes por linha, com etiqueta de categoria e
+     "32 ep." no canto — nunca a duração do vídeo inteiro.
+   - Player: tela cheia, vertical. Seta de voltar e "EP.3" no alto; coluna
+     à direita com visualizações e curtir; nome da novela embaixo; barra de
+     tempo. Arrastar para cima passa ao próximo capítulo, para baixo volta.
+     Uma faixa no rodapé mostra "EP.3 / EP.37" e abre a grade com todos os
+     episódios, em páginas de 30.
+   - Rodapé fixo: Início, Lista (favoritos), Perfil.
+   - Voltar, estando no player, vai direto para o Início.
+
+7) O QUE GUARDAR no aparelho: onde cada novela parou (playlist, episódio,
+   segundo), curtidas e favoritos. Ao reabrir uma novela, volte ao segundo
+   guardado se faltar mais de 15 segundos para o fim do capítulo.
+
+8) COTA: a chave do YouTube tem 10.000 unidades por dia. Cada página de 50
+   vídeos custa 1 unidade e a chamada de duração custa mais 1. Carregue os
+   canais aos poucos e guarde o resultado por cerca de uma hora, em vez de
+   varrer tudo a cada abertura.
