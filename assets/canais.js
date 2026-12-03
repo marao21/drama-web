@@ -140,6 +140,22 @@ const CANAIS = [
     uploads: "UUoJ8ApmkULNnyzWA5nhk2Cg",
     foto:
       "https://yt3.ggpht.com/I1yWvFyW4XoHXrtSZf7ttCOhlVWhY0J612QLwevAN6yf4Bg4GwL3kwviIlrI8cpWT-y61w7YVQ=s800-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    tipo: "canal",
+    id: "UC5T0BVlu1xllZbDTWkibGMg",
+    nome: "Destinos Cruzados | Novelas e Doramas",
+    uploads: "UU5T0BVlu1xllZbDTWkibGMg",
+    foto:
+      "https://yt3.ggpht.com/zC7I76zlL78CGEq9P0WWPZNX1BlsW3-gazY7Yi67-1h6uPeUH-Jlx6irT6nbgSXCsX070Qik2Q=s800-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    tipo: "canal",
+    id: "UCmj4maLnK_K6SicgTRZuRiQ",
+    nome: " Mini Dramas de Poder",
+    uploads: "UUmj4maLnK_K6SicgTRZuRiQ",
+    foto:
+      "https://yt3.ggpht.com/g5EF1haH8mzfwJlcer-2CCgUJII9sdHEe5JglvbAuayPfkj5AEstBOY8rq00hAvcmsseWGxhjWA=s800-c-k-c0x00ffffff-no-rj"
   }
 ];
 
