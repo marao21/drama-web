@@ -124,6 +124,22 @@ const CANAIS = [
     uploads: "UUpatjnnqUU3ATzsLsPtwFNw",
     foto:
       "https://yt3.ggpht.com/IAatZRSxtBS-QSwpRNiPsyraJ9s9P4U_Cy2M5HzqAJEubH1VXa4X1icTKxTqgHvH8PcqCQcZ6Q=s800-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    tipo: "canal",
+    id: "UCNoc_KuNiiKgRO54pTcpC8w",
+    nome: "Fatal Kiss Drama",
+    uploads: "UUNoc_KuNiiKgRO54pTcpC8w",
+    foto:
+      "https://yt3.ggpht.com/kpdqk9D8pcJMkwdNtlu4NKzn8hqBfeYYxqX57EFTi7lIkV_0lqa7J3h51ll2PkNZLGq3UpxR=s800-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    tipo: "canal",
+    id: "UCoJ8ApmkULNnyzWA5nhk2Cg",
+    nome: "Era One",
+    uploads: "UUoJ8ApmkULNnyzWA5nhk2Cg",
+    foto:
+      "https://yt3.ggpht.com/I1yWvFyW4XoHXrtSZf7ttCOhlVWhY0J612QLwevAN6yf4Bg4GwL3kwviIlrI8cpWT-y61w7YVQ=s800-c-k-c0x00ffffff-no-rj"
   }
 ];
 

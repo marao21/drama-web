@@ -595,6 +595,17 @@ servidor.on("error", (erro) => {
 servidor.listen(PORTA, "127.0.0.1", () => {
   console.log(`Painel do MovDrama em http://localhost:${PORTA}`);
   console.log(RAIZ ? `Projeto: ${RAIZ}` : "Sem projeto apontado: o painel vai perguntar onde ele está.");
+  // Ao abrir, a banca do arquivo sobe para a nuvem. Canal posto com o painel
+  // de uma versão antiga, ou com a internet fora, ficava só no arquivo — e o
+  // celular nunca ficava sabendo. Agora a abertura seguinte acerta.
+  if (RAIZ) {
+    espelharNaNuvem(lerCanais())
+      .then((eco) => {
+        if (eco && eco.nuvem) console.log(`Banca espelhada na nuvem: ${eco.guardados} canais.`);
+      })
+      .catch((erro) => console.log(`Não deu para espelhar a banca: ${erro.message}`));
+  }
+
   if (temNuvem()) console.log("Nuvem ligada pela chave de serviço.");
   else if (temNumeros()) console.log("Nuvem ligada pela senha do painel.");
   else console.log("Sem nuvem no .env: números e pessoas ficam apagados.");
