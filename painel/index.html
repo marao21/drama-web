@@ -20,6 +20,7 @@
       <button class="aba" id="aba-resumo" type="button" data-agora="sim">Resumo</button>
       <button class="aba" id="aba-pessoas" type="button">Pessoas</button>
       <button class="aba" id="aba-canais" type="button">Canais</button>
+      <button class="aba" id="aba-versoes" type="button">Versões</button>
     </nav>
 
     <main>
@@ -68,6 +69,37 @@
             </thead>
             <tbody></tbody>
           </table>
+        </div>
+      </section>
+
+      <!-- 4. Versões: o APK que as pessoas baixam -->
+      <section class="pagina" id="pagina-versoes" hidden>
+        <div class="cartao">
+          <h2>Publicar uma versão</h2>
+          <p class="fraco">
+            O arquivo escolhido sobe para o Releases do GitHub sempre com o
+            nome <code>MovDrama.apk</code>, para o endereço de download não
+            mudar a cada versão. Serve tanto para o APK gerado aqui quanto
+            para o que vier do AI Studio — largue o arquivo na pasta e ele
+            aparece na lista.
+          </p>
+          <label class="rotulo" for="escolha-apk">Arquivo</label>
+          <select id="escolha-apk" class="campo"></select>
+          <div class="linha" style="margin-top: 10px">
+            <input id="campo-versao" type="text" placeholder="v1.0.0" autocomplete="off" />
+            <button class="botao-forte" id="botao-publicar" type="button">Publicar</button>
+            <button class="botao-fraco" id="botao-pasta" type="button">Abrir a pasta</button>
+          </div>
+          <p class="aviso" id="aviso-versao" role="status"></p>
+        </div>
+
+        <div class="cartao">
+          <h2>Versões publicadas</h2>
+          <p class="fraco">
+            Quem baixa pega sempre a mais recente. Apagar uma versão tira
+            também a etiqueta dela do repositório.
+          </p>
+          <ul class="canais" id="lista-versoes"></ul>
         </div>
       </section>
 

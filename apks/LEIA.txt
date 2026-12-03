@@ -1,0 +1,7 @@
+Largue aqui os APKs para publicar.
+
+O painel lista o que estiver nesta pasta, na aba Versoes, e publica no
+Releases do GitHub com um clique. Serve tanto para o APK gerado aqui
+quanto para o que vier do AI Studio.
+
+Os arquivos ficam so na sua maquina: a pasta nao entra no repositorio.

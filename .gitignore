@@ -21,3 +21,6 @@ dist/
 
 # Arquivo de chaves para colar em outro projeto: nunca versionar
 chaves-para-colar.js
+
+# APKs para publicar ficam so na maquina
+apks/*.apk

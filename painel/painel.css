@@ -230,6 +230,26 @@ ol {
   gap: 10px;
 }
 
+.rotulo {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--texto-fraco);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.campo {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--linha);
+  border-radius: 9px;
+  background: var(--fundo-alto);
+  color: var(--texto);
+  font: inherit;
+  font-size: 0.9rem;
+}
+
 .linha input {
   flex: 1;
   height: 40px;

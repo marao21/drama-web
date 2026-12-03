@@ -424,6 +424,111 @@ async function maisVistas() {
   return [...porNovela.values()].sort((a, b) => b.pessoas - a.pessoas).slice(0, 20);
 }
 
+/* ------------------------------------------------------------- versões */
+
+/**
+ * Onde ficam os APKs à espera de publicação.
+ *
+ * O painel lista o que estiver aqui. Serve para o APK gerado pelo botão e
+ * para o que vier de fora, do AI Studio: basta largar o arquivo na pasta.
+ */
+function pastaDosApks() {
+  const pasta = path.join(RAIZ, "apks");
+  if (!fs.existsSync(pasta)) fs.mkdirSync(pasta, { recursive: true });
+  return pasta;
+}
+
+/** Roda o gh e devolve o que ele falou, sem shell pelo meio. */
+function rodarGh(argumentos) {
+  return new Promise((aceita) => {
+    const filho = spawn("gh", argumentos, { cwd: RAIZ, shell: false });
+    let fala = "";
+    filho.stdout.on("data", (p) => (fala += p));
+    filho.stderr.on("data", (p) => (fala += p));
+    filho.on("error", (erro) => aceita({ bom: false, fala: erro.message }));
+    filho.on("close", (codigo) => aceita({ bom: codigo === 0, fala: fala.trim() }));
+  });
+}
+
+/** Os APKs na pasta, mais o que o botão Gerar APK deixou na raiz. */
+function apksAqui() {
+  const pasta = pastaDosApks();
+  const achados = [];
+
+  const anotar = (caminho, nome) => {
+    if (!fs.existsSync(caminho)) return;
+    const d = fs.statSync(caminho);
+    achados.push({ nome, caminho, tamanho: d.size, em: d.mtime.toISOString() });
+  };
+
+  anotar(path.join(RAIZ, "MovDrama.apk"), "MovDrama.apk (gerado aqui)");
+  for (const nome of fs.readdirSync(pasta)) {
+    if (nome.toLowerCase().endsWith(".apk")) anotar(path.join(pasta, nome), nome);
+  }
+  return achados.sort((a, b) => (a.em < b.em ? 1 : -1));
+}
+
+/** O que já está publicado no Releases, com os arquivos de cada versão. */
+async function releasesPublicados() {
+  const r = await rodarGh([
+    "release",
+    "list",
+    "--limit",
+    "30",
+    "--json",
+    "tagName,name,publishedAt,isLatest"
+  ]);
+  if (!r.bom) return { releases: [], erro: r.fala };
+  let lista = [];
+  try {
+    lista = JSON.parse(r.fala || "[]");
+  } catch (e) {
+    return { releases: [], erro: "Não entendi a resposta do GitHub." };
+  }
+  return { releases: lista };
+}
+
+/**
+ * Põe um APK no Releases.
+ *
+ * Versão que ainda não existe é criada; versão que existe recebe o arquivo
+ * por cima. O arquivo sobe sempre com o nome MovDrama.apk, para o endereço
+ * de download não mudar a cada versão.
+ */
+async function publicarApk(caminho, versao, notas) {
+  if (!fs.existsSync(caminho)) return { bom: false, erro: "Não achei esse arquivo." };
+  if (!/^[\w.\-]{1,40}$/.test(versao)) return { bom: false, erro: "Nome de versão inválido (use algo como v1.2.0)." };
+
+  // O gh batiza o anexo com o nome do arquivo no disco. Por isso o APK é
+  // copiado com o nome final antes de subir: é o que mantém o endereço de
+  // download igual em toda versão, e o app procura sempre MovDrama.apk.
+  const copia = path.join(os.tmpdir(), "MovDrama.apk");
+  fs.copyFileSync(caminho, copia);
+
+  const existe = await rodarGh(["release", "view", versao, "--json", "tagName"]);
+  const r = existe.bom
+    ? await rodarGh(["release", "upload", versao, copia, "--clobber"])
+    : await rodarGh([
+        "release",
+        "create",
+        versao,
+        copia,
+        "--title",
+        `MovDrama ${versao}`,
+        "--notes",
+        notas || `Versão ${versao}.`
+      ]);
+
+  try {
+    fs.unlinkSync(copia);
+  } catch (e) {
+    /* a cópia é temporária: se sobrar, o sistema limpa */
+  }
+
+  if (!r.bom) return { bom: false, erro: r.fala.split("\n").slice(-2).join(" ") };
+  return { bom: true, versao, novo: !existe.bom };
+}
+
 /* --------------------------------------------------------------- o APK */
 
 // Uma obra por vez, e o que ela foi dizendo fica guardado para a tela ler.
@@ -578,6 +683,35 @@ const servidor = http.createServer(async (req, res) => {
     }
 
     if (url.pathname === "/api/novelas") return responder(res, 200, { novelas: await maisVistas() });
+
+    if (url.pathname === "/api/versoes" && req.method === "GET") {
+      const { releases, erro } = await releasesPublicados();
+      return responder(res, 200, { arquivos: apksAqui(), releases, erro, pasta: pastaDosApks() });
+    }
+
+    if (url.pathname === "/api/versoes" && req.method === "POST") {
+      const corpo = await lerCorpo(req);
+      const feito = await publicarApk(String(corpo.caminho || ""), String(corpo.versao || ""), corpo.notas);
+      const { releases } = await releasesPublicados();
+      return responder(res, feito.bom ? 200 : 400, { ...feito, releases });
+    }
+
+    if (url.pathname === "/api/versoes" && req.method === "DELETE") {
+      const corpo = await lerCorpo(req);
+      const versao = String(corpo.versao || "");
+      if (!/^[\w.\-]{1,40}$/.test(versao)) return responder(res, 400, { erro: "Versão inválida." });
+      // --cleanup-tag tira também a etiqueta: versão apagada não deixa rastro
+      // confuso no repositório.
+      const r = await rodarGh(["release", "delete", versao, "--yes", "--cleanup-tag"]);
+      const { releases } = await releasesPublicados();
+      if (!r.bom) return responder(res, 400, { erro: r.fala.split("\n").slice(-2).join(" "), releases });
+      return responder(res, 200, { apagada: versao, releases });
+    }
+
+    if (url.pathname === "/api/versoes/pasta" && req.method === "POST") {
+      spawn("explorer", [pastaDosApks()], { shell: false });
+      return responder(res, 200, { pasta: pastaDosApks() });
+    }
 
     if (url.pathname === "/api/apk" && req.method === "POST") {
       if (obra.rodando) return responder(res, 200, { jaRodando: true, passo: obra.passo });

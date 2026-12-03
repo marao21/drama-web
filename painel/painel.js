@@ -45,7 +45,12 @@ function quando(iso) {
 
 /* ------------------------------------------------------------------- abas */
 
-const PAGINAS = { resumo: "pagina-resumo", pessoas: "pagina-pessoas", canais: "pagina-canais" };
+const PAGINAS = {
+  resumo: "pagina-resumo",
+  pessoas: "pagina-pessoas",
+  canais: "pagina-canais",
+  versoes: "pagina-versoes"
+};
 
 function abrirAba(nome) {
   for (const [chave, id] of Object.entries(PAGINAS)) $(id).hidden = chave !== nome;
@@ -55,6 +60,7 @@ function abrirAba(nome) {
     else aba.removeAttribute("data-agora");
   }
   if (nome === "pessoas") carregarPessoas();
+  if (nome === "versoes") carregarVersoes();
 }
 
 /* ----------------------------------------------------------------- resumo */
@@ -262,6 +268,115 @@ $("forma-canal").addEventListener("submit", async (evento) => {
     );
   } catch (erro) {
     avisar(erro.message, "erro");
+  } finally {
+    botao.disabled = false;
+  }
+});
+
+/* ------------------------------------------------------------ versões */
+
+function emMB(bytes) {
+  return `${(bytes / 1048576).toFixed(1)} MB`;
+}
+
+function avisarVersao(texto, tipo) {
+  const node = $("aviso-versao");
+  node.textContent = texto || "";
+  if (tipo) node.setAttribute("data-tipo", tipo);
+  else node.removeAttribute("data-tipo");
+}
+
+function desenharReleases(releases) {
+  const lista = $("lista-versoes");
+  limpar(lista);
+
+  if (!releases || !releases.length) {
+    lista.appendChild(el("li", { classe: "vazio", texto: "Nenhuma versão publicada ainda." }));
+    return;
+  }
+
+  for (const r of releases) {
+    const apagar = el("button", { classe: "tirar", type: "button", texto: "Apagar" });
+    apagar.addEventListener("click", async () => {
+      if (!confirm(`Apagar a versão ${r.tagName}? Quem tentar baixá-la não acha mais.`)) return;
+      apagar.disabled = true;
+      try {
+        const dados = await pedir("/api/versoes", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ versao: r.tagName })
+        });
+        desenharReleases(dados.releases);
+        avisarVersao(`${r.tagName} apagada.`, "bom");
+      } catch (erro) {
+        avisarVersao(erro.message, "erro");
+        apagar.disabled = false;
+      }
+    });
+
+    const publicado = r.publishedAt ? quando(r.publishedAt) : "";
+    lista.appendChild(
+      el("li", { classe: "canal" }, [
+        el("div", { classe: "canal-nome" }, [
+          el("b", { texto: `${r.tagName}${r.isLatest ? "  ·  é a que baixam" : ""}` }),
+          el("span", { texto: publicado })
+        ]),
+        apagar
+      ])
+    );
+  }
+}
+
+async function carregarVersoes() {
+  const dados = await pedir("/api/versoes");
+
+  const escolha = $("escolha-apk");
+  limpar(escolha);
+  if (!dados.arquivos.length) {
+    escolha.appendChild(el("option", { value: "", texto: "Nenhum APK na pasta ainda" }));
+  }
+  for (const a of dados.arquivos) {
+    escolha.appendChild(
+      el("option", { value: a.caminho, texto: `${a.nome} — ${emMB(a.tamanho)} — ${quando(a.em)}` })
+    );
+  }
+
+  desenharReleases(dados.releases);
+  if (dados.erro) avisarVersao(dados.erro, "erro");
+}
+
+$("botao-pasta").addEventListener("click", async () => {
+  try {
+    const d = await pedir("/api/versoes/pasta", { method: "POST" });
+    avisarVersao(`Pasta aberta: ${d.pasta}`);
+  } catch (erro) {
+    avisarVersao(erro.message, "erro");
+  }
+});
+
+$("botao-publicar").addEventListener("click", async () => {
+  const caminho = $("escolha-apk").value;
+  const versao = $("campo-versao").value.trim();
+  if (!caminho) return avisarVersao("Escolha um APK primeiro.", "erro");
+  if (!versao) return avisarVersao("Dê um nome à versão, como v1.0.0.", "erro");
+
+  const botao = $("botao-publicar");
+  botao.disabled = true;
+  avisarVersao("Enviando para o GitHub… leva alguns segundos.");
+  try {
+    const dados = await pedir("/api/versoes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ caminho, versao })
+    });
+    desenharReleases(dados.releases);
+    avisarVersao(
+      dados.novo ? `Versão ${versao} publicada.` : `Versão ${versao} teve o APK trocado.`,
+      "bom"
+    );
+    $("campo-versao").value = "";
+  } catch (erro) {
+    avisarVersao(erro.message, "erro");
   } finally {
     botao.disabled = false;
   }
