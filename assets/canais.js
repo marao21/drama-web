@@ -164,6 +164,14 @@ const CANAIS = [
     uploads: "UUF-yHmXbMKxxTPD9gD4o8zw",
     foto:
       "https://yt3.ggpht.com/8MfWsD2Kwmpp6jkrfkcQcsfltux2sjMvmkAK9rmkgQuaC2akRKelTi9h3EcmRKEp2Ru-WaEscg=s800-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    tipo: "canal",
+    id: "UCn8iB5HDRqXoINt7LWPeYVw",
+    nome: "Vida Drama",
+    uploads: "UUn8iB5HDRqXoINt7LWPeYVw",
+    foto:
+      "https://yt3.ggpht.com/Y0g5F21jkQTXYk_J363Ax9v2iEe6i7SpOH8FIvDwrHLOURN-Q72yLfpSc_EZ0LjFATmp6tGNrQ=s800-c-k-c0x00ffffff-no-rj"
   }
 ];
 
