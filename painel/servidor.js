@@ -438,10 +438,33 @@ function pastaDosApks() {
   return pasta;
 }
 
+/**
+ * Qual repositório é este, para dizer ao gh sem depender de adivinhação.
+ *
+ * Rodando de dentro do aplicativo empacotado, o gh não descobria sozinho o
+ * repositório e devolvia uma lista de versões vazia, sem erro nenhum — o
+ * pior tipo de falha, a que parece resposta.
+ */
+let repositorioLembrado = null;
+
+function repositorio() {
+  if (repositorioLembrado !== null) return repositorioLembrado;
+  try {
+    const conf = fs.readFileSync(path.join(RAIZ, ".git", "config"), "utf8");
+    const achado = conf.match(/url\s*=\s*.*github\.com[:/]([^\s/]+\/[^\s/]+?)(?:\.git)?\s/);
+    repositorioLembrado = achado ? achado[1] : "";
+  } catch (e) {
+    repositorioLembrado = "";
+  }
+  return repositorioLembrado;
+}
+
 /** Roda o gh e devolve o que ele falou, sem shell pelo meio. */
 function rodarGh(argumentos) {
   return new Promise((aceita) => {
-    const filho = spawn("gh", argumentos, { cwd: RAIZ, shell: false });
+    const alvo = repositorio();
+    const completos = alvo && !argumentos.includes("--repo") ? [...argumentos, "--repo", alvo] : argumentos;
+    const filho = spawn("gh", completos, { cwd: RAIZ, shell: false });
     let fala = "";
     filho.stdout.on("data", (p) => (fala += p));
     filho.stderr.on("data", (p) => (fala += p));

@@ -1,0 +1,7 @@
+{
+  "appId": "com.movdrama.painel",
+  "appName": "Painel MovDrama",
+  "webDir": "../painel-nativo",
+  "android": { "allowMixedContent": false },
+  "server": { "androidScheme": "https" }
+}

@@ -24,3 +24,16 @@ chaves-para-colar.js
 
 # APKs para publicar ficam so na maquina
 apks/*.apk
+
+# O painel de celular, montado com a senha dentro
+painel-nativo/
+
+# O painel de celular: o que o Gradle e o npm geram sozinhos
+painel-android/node_modules/
+painel-android/.gradle/
+painel-android/android/.gradle/
+painel-android/android/build/
+painel-android/android/app/build/
+painel-android/android/app/src/main/assets/public/
+painel-android/android/app/src/main/assets/capacitor.config.json
+painel-android/android/local.properties

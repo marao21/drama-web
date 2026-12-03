@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0b10" />
+    <title>Painel MovDrama</title>
+    <link rel="stylesheet" href="painel.css" />
+  </head>
+  <body>
+    <!--
+      O painel de bolso.
+
+      É o mesmo painel do computador, menos o que só existe lá: aqui não há
+      pasta de projeto para editar nem Android SDK para compilar, então não
+      há "gerar APK" nem publicação de versão. O que passa pela nuvem — os
+      números, quem se cadastrou e a banca de canais — funciona igual, de
+      qualquer lugar.
+    -->
+    <header class="topo">
+      <h1>MovDrama <small>painel</small></h1>
+      <button class="botao-fraco" id="botao-atualizar" type="button">Atualizar</button>
+    </header>
+
+    <main>
+      <section class="pagina" id="pagina-resumo">
+        <div class="numeros" id="numeros"></div>
+        <p class="aviso" id="aviso-resumo" role="status"></p>
+      </section>
+
+      <section class="pagina" id="pagina-pessoas" hidden>
+        <div class="cartao">
+          <h2>Quem se cadastrou</h2>
+          <p class="fraco" id="resumo-pessoas"></p>
+          <ul class="pessoas" id="lista-pessoas"></ul>
+        </div>
+      </section>
+
+      <section class="pagina" id="pagina-canais" hidden>
+        <div class="cartao">
+          <h2>Pôr um canal na banca</h2>
+          <p class="fraco">
+            Cole o <b>@</b> do canal ou o endereço dele. Entra na nuvem na
+            hora, e o app pega na próxima abertura.
+          </p>
+          <form class="linha" id="forma-canal">
+            <input id="campo-canal" type="text" placeholder="@canal" autocomplete="off" />
+            <button class="botao-forte" type="submit">Pôr</button>
+          </form>
+          <p class="aviso" id="aviso-canal" role="status"></p>
+        </div>
+
+        <div class="cartao">
+          <h2>Na banca <span class="selo" id="conta-canais"></span></h2>
+          <ul class="canais" id="lista-canais"></ul>
+        </div>
+      </section>
+    </main>
+
+    <nav class="rodape" id="rodape">
+      <button class="rodape-item" id="aba-resumo" type="button" data-agora="sim">
+        <b>Resumo</b>
+      </button>
+      <button class="rodape-item" id="aba-pessoas" type="button"><b>Pessoas</b></button>
+      <button class="rodape-item" id="aba-canais" type="button"><b>Canais</b></button>
+    </nav>
+
+    <script src="chaves.js"></script>
+    <script src="youtube.js"></script>
+    <script src="painel-app.js"></script>
+  </body>
+</html>

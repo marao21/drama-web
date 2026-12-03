@@ -1,0 +1,13 @@
+{
+  "name": "movdrama-painel",
+  "version": "0.1.0",
+  "private": true,
+  "description": "O painel do MovDrama no celular: numeros, pessoas e a banca de canais.",
+  "dependencies": {
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/core": "^9.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.0.0"
+  }
+}

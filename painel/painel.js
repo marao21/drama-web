@@ -342,7 +342,23 @@ async function carregarVersoes() {
   }
 
   desenharReleases(dados.releases);
+  // Sugere a próxima versão, em vez de deixar o campo vazio e recusar na
+  // hora de publicar: é o passo que mais se esquece.
+  const campo = $("campo-versao");
+  if (!campo.value.trim()) campo.value = proximaVersao(dados.releases);
   if (dados.erro) avisarVersao(dados.erro, "erro");
+}
+
+/** v1.0.0 na primeira vez; depois, um a mais no último número. */
+function proximaVersao(releases) {
+  const numeros = (releases || [])
+    .map((r) => /^v?(\d+)\.(\d+)\.(\d+)$/.exec(r.tagName || ""))
+    .filter(Boolean)
+    .map((m) => [Number(m[1]), Number(m[2]), Number(m[3])])
+    .sort((a, b) => b[0] - a[0] || b[1] - a[1] || b[2] - a[2]);
+  if (!numeros.length) return "v1.0.0";
+  const [maior, meio, menor] = numeros[0];
+  return `v${maior}.${meio}.${menor + 1}`;
 }
 
 $("botao-pasta").addEventListener("click", async () => {
