@@ -251,10 +251,13 @@ $("forma-canal").addEventListener("submit", async (evento) => {
     });
     campo.value = "";
     desenharCanais(dados.canais);
+    const paradas = [];
+    paradas.push(dados.nuvem ? "nuvem" : "nuvem NÃO");
+    paradas.push(dados.git ? "GitHub" : "GitHub NÃO");
     avisar(
       dados.nuvem
-        ? `${dados.canal.nome} entrou na banca e já foi para a nuvem: o celular pega na próxima abertura.`
-        : `${dados.canal.nome} entrou na banca, mas a nuvem não respondeu — no celular ele só aparece depois.`,
+        ? `${dados.canal.nome} entrou na banca (${paradas.join(", ")}). No celular ele aparece na próxima abertura do app.`
+        : `${dados.canal.nome} entrou no arquivo, mas a nuvem não respondeu (${dados.erro || "sem detalhe"}). No celular ele só aparece depois.`,
       dados.nuvem ? "bom" : "erro"
     );
   } catch (erro) {

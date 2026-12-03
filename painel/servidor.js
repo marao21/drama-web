@@ -178,6 +178,65 @@ else if (typeof window !== "undefined") window.CANAIS = CANAIS;
 }
 
 /**
+ * Escreve a banca também como channels.json, na raiz do projeto.
+ *
+ * É o formato que outros aplicativos leem direto do GitHub: uma lista
+ * simples, com o id do canal e o nome, sem código em volta. O nosso app usa
+ * o Supabase, que é mais rápido e não depende do GitHub estar no ar — este
+ * arquivo existe para quem lê de fora.
+ */
+function gravarChannelsJson(canais) {
+  const lista = canais.map((c) => ({
+    id: c.id,
+    name: c.nome,
+    uploads: c.uploads,
+    thumbnail: c.foto || ""
+  }));
+  fs.writeFileSync(path.join(RAIZ, "channels.json"), JSON.stringify(lista, null, 2) + "\n", "utf8");
+  return lista.length;
+}
+
+/**
+ * Publica a banca no GitHub.
+ *
+ * Commita e empurra só os dois arquivos da banca — nunca o que mais estiver
+ * mexido na pasta, que pode ser trabalho pela metade. Falhar aqui não
+ * desfaz nada: o arquivo e a nuvem já estão certos, e a próxima mudança
+ * leva tudo junto.
+ */
+function publicarNoGit() {
+  return new Promise((aceita) => {
+    const quantos = lerCanais().length;
+    const passos = [
+      ["git", ["add", "channels.json", "assets/canais.js"]],
+      ["git", ["commit", "-m", `Banca: ${quantos} canais`]],
+      ["git", ["push", "origin", "HEAD"]]
+    ];
+
+    const seguir = (i) => {
+      if (i >= passos.length) return aceita({ git: true, canais: quantos });
+      const [comando, argumentos] = passos[i];
+      // Sem shell: a mensagem do commit tem espaços, e o shell do Windows a
+      // quebraria em pedaços, cada um virando um caminho que o git não acha.
+      const filho = spawn(comando, argumentos, { cwd: RAIZ, shell: false });
+      let fala = "";
+      filho.stdout.on("data", (p) => (fala += p));
+      filho.stderr.on("data", (p) => (fala += p));
+      filho.on("error", (erro) => aceita({ git: false, erro: erro.message }));
+      filho.on("close", (codigo) => {
+        // "nothing to commit" não é erro: quer dizer que já estava publicado.
+        if (codigo !== 0 && /nothing to commit|nada a submeter/i.test(fala)) {
+          return aceita({ git: true, semMudanca: true, canais: quantos });
+        }
+        if (codigo !== 0) return aceita({ git: false, erro: fala.trim().split("\n").slice(-2).join(" ") });
+        seguir(i + 1);
+      });
+    };
+    seguir(0);
+  });
+}
+
+/**
  * Manda a banca para a nuvem.
  *
  * É o que faz o canal novo chegar ao celular sem gerar APK: o app lê esta
@@ -185,6 +244,7 @@ else if (typeof window !== "undefined") window.CANAIS = CANAIS;
  * o app funcionar mesmo sem internet na primeira vez.
  */
 async function espelharNaNuvem(canais) {
+  gravarChannelsJson(canais);
   if (!temNumeros()) return { nuvem: false };
   const chave = chaveAnon();
   const resposta = await fetch(`${nuvemUrl()}/rest/v1/rpc/painel_salvar_canais`, {
@@ -537,7 +597,9 @@ const servidor = http.createServer(async (req, res) => {
 
     if (url.pathname === "/api/espelhar" && req.method === "POST") {
       const canais = lerCanais();
-      return responder(res, 200, await espelharNaNuvem(canais));
+      const eco = await espelharNaNuvem(canais);
+      const git = await publicarNoGit();
+      return responder(res, 200, { ...eco, ...git });
     }
 
     if (url.pathname === "/api/canais" && req.method === "GET") {
@@ -559,7 +621,8 @@ const servidor = http.createServer(async (req, res) => {
       canais.push({ tipo: "canal", id: achado.id, nome: achado.nome, uploads: achado.uploads, foto: achado.foto });
       gravarCanais(canais);
       const eco = await espelharNaNuvem(canais).catch((erro) => ({ nuvem: false, erro: erro.message }));
-      return responder(res, 200, { canal: achado, canais, ...eco });
+      const git = await publicarNoGit();
+      return responder(res, 200, { canal: achado, canais, ...eco, ...git });
     }
 
     if (url.pathname === "/api/canais" && req.method === "DELETE") {
@@ -569,7 +632,8 @@ const servidor = http.createServer(async (req, res) => {
       if (sobram.length === canais.length) return responder(res, 404, { erro: "Esse canal não está na banca." });
       gravarCanais(sobram);
       const eco = await espelharNaNuvem(sobram).catch((erro) => ({ nuvem: false, erro: erro.message }));
-      return responder(res, 200, { canais: sobram, ...eco });
+      const git = await publicarNoGit();
+      return responder(res, 200, { canais: sobram, ...eco, ...git });
     }
 
     if (url.pathname === "/" || url.pathname === "/index.html") return servirArquivo(res, "index.html");
