@@ -10,10 +10,11 @@
  * quanta gente se cadastrou, quem continua voltando, e onde se mexe na
  * banca de canais sem abrir editor de texto.
  *
- * As chaves vêm do .env, que não está no repositório. A de serviço do
- * Supabase (SUPABASE_SERVICE_KEY) é a única que enxerga a lista de pessoas;
- * sem ela o painel abre do mesmo jeito, só que a parte de pessoas fica
- * apagada, explicando onde pegá-la.
+ * As chaves vêm do .env, que não está no repositório. Nada aqui pede a
+ * chave de serviço do Supabase, que abriria o banco inteiro: os números e a
+ * lista de pessoas vêm de funções do banco guardadas por uma senha própria,
+ * que devolvem contagem e três colunas, e mais nada. Quem tiver a chave de
+ * serviço no .env é atendido por ela; quem não tiver nem percebe.
  */
 
 const http = require("http");
@@ -594,5 +595,7 @@ servidor.on("error", (erro) => {
 servidor.listen(PORTA, "127.0.0.1", () => {
   console.log(`Painel do MovDrama em http://localhost:${PORTA}`);
   console.log(RAIZ ? `Projeto: ${RAIZ}` : "Sem projeto apontado: o painel vai perguntar onde ele está.");
-  console.log(temNuvem() ? "Nuvem ligada: a lista de pessoas vai aparecer." : "Sem SUPABASE_SERVICE_KEY no .env: a parte de pessoas fica apagada.");
+  if (temNuvem()) console.log("Nuvem ligada pela chave de serviço.");
+  else if (temNumeros()) console.log("Nuvem ligada pela senha do painel.");
+  else console.log("Sem nuvem no .env: números e pessoas ficam apagados.");
 });
