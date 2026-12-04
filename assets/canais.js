@@ -236,6 +236,14 @@ const CANAIS = [
     uploads: "UUVRGRH2goft4HQ6fWkq-j7g",
     foto:
       "https://yt3.ggpht.com/oatUk3nrQOJRJrUEitycqxFoXuFGzMUCxqBf_u9yUbqAhNk0DbOe8QHy_2MF_8YAHkkJ9-AliyY=s800-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    tipo: "canal",
+    id: "UCfnX8yZaR48dj6_M7X4nZfQ",
+    nome: "The Department of O.O.P.S.",
+    uploads: "UUfnX8yZaR48dj6_M7X4nZfQ",
+    foto:
+      "https://yt3.ggpht.com/KCqE6e6qWNUgnex3UMtHIWUCi1tIazQqjkKIP7IAaM14jKPopeOSx1eDP70mgcRFrzHlQC-C=s800-c-k-c0x00ffffff-no-rj"
   }
 ];
 
