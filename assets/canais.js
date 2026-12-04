@@ -196,6 +196,14 @@ const CANAIS = [
     uploads: "UUN98qw5p418Hh_plk8X0CbA",
     foto:
       "https://yt3.ggpht.com/QsqncF3f0RQ24j1-RRymDWnQ9ClXrIBoPrVxRboOXVrLU0fNPBPR3gD7PUFH1PG-20117K5EprM=s800-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    tipo: "canal",
+    id: "UCmRJhVvUTo2ZJYdbwY8ifMQ",
+    nome: "Ascensão do Rei",
+    uploads: "UUmRJhVvUTo2ZJYdbwY8ifMQ",
+    foto:
+      "https://yt3.ggpht.com/s_pjnF1dC-EuwK5kxB_mF5gGwROYkI4xYlGPLIex7_dx-PwPJxRYJ6G4djCcp4TRAKJJOUrBUA=s800-c-k-c0x00ffffff-no-rj"
   }
 ];
 
