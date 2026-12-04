@@ -80,12 +80,24 @@
           <h2>Autorização do GitHub</h2>
           <p class="fraco">
             Ver a lista não pede nada. Publicar e apagar, sim: o GitHub
-            exige um token. Crie um em <b>github.com → Settings → Developer
-            settings → Personal access tokens → Fine-grained</b>, com acesso
-            ao repositório <code>marao21/drama-web</code> e permissão
-            <b>Contents: Read and write</b>. Ele fica guardado só neste
-            aparelho.
+            exige autorização, e ele só a entrega a você, logado. Toque
+            abaixo, crie o token e cole aqui uma vez — fica guardado neste
+            aparelho e não se pergunta mais.
           </p>
+          <ol>
+            <li>
+              <a
+                class="conta-link"
+                href="https://github.com/settings/personal-access-tokens/new"
+                target="_blank"
+                rel="noreferrer"
+                >Abrir a página do token no GitHub</a
+              >
+            </li>
+            <li>Em <b>Repository access</b>, escolha <b>Only select repositories</b> e marque <code>drama-web</code>.</li>
+            <li>Em <b>Permissions → Repository permissions</b>, ponha <b>Contents</b> em <b>Read and write</b>.</li>
+            <li>Gere, copie e cole no campo abaixo.</li>
+          </ol>
           <div class="linha">
             <input id="campo-token" type="password" placeholder="github_pat_…" autocomplete="off" />
             <button class="botao-forte" id="botao-token" type="button">Guardar</button>
