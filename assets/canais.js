@@ -204,6 +204,14 @@ const CANAIS = [
     uploads: "UUmRJhVvUTo2ZJYdbwY8ifMQ",
     foto:
       "https://yt3.ggpht.com/s_pjnF1dC-EuwK5kxB_mF5gGwROYkI4xYlGPLIex7_dx-PwPJxRYJ6G4djCcp4TRAKJJOUrBUA=s800-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    tipo: "canal",
+    id: "UCgxf1xvw1Ecf-eyrAOogcAQ",
+    nome: "Short Drama Treasury",
+    uploads: "UUgxf1xvw1Ecf-eyrAOogcAQ",
+    foto:
+      "https://yt3.ggpht.com/vepsA7wQ61AsSzyfhQSpIImKWi9qT4bIaOwkp70Ld_6OI1drryA2oTy7PY57RJ4uShCtjPyJfFg=s800-c-k-c0x00ffffff-no-rj"
   }
 ];
 
