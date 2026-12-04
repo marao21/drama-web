@@ -344,6 +344,11 @@ $("botao-publicar").addEventListener("click", async () => {
     const velho = (release.assets || []).find((a) => a.name === "MovDrama.apk");
     if (velho) await noGitHub(`/repos/${REPO}/releases/assets/${velho.id}`, { method: "DELETE" });
 
+    // O GitHub recebe arquivo de release por uma porta separada
+    // (uploads.github.com) que não aceita chamada vinda de aplicativo — ela
+    // recusa a verificação que o navegador faz antes de enviar. Criar e
+    // apagar versão funciona daqui; o arquivo em si tem de subir pelo
+    // painel do Windows, onde não há essa barreira.
     const bytes = await arquivo.arrayBuffer();
     const envio = await fetch(
       `https://uploads.github.com/repos/${REPO}/releases/${release.id}/assets?name=MovDrama.apk`,
@@ -363,7 +368,14 @@ $("botao-publicar").addEventListener("click", async () => {
     await carregarVersoes();
     avisar("aviso-versao", `${versao} publicada com ${(arquivo.size / 1048576).toFixed(1)} MB.`, "bom");
   } catch (erro) {
-    avisar("aviso-versao", erro.message, "erro");
+    const barrado = /Failed to fetch|NetworkError|CORS/i.test(erro.message);
+    avisar(
+      "aviso-versao",
+      barrado
+        ? "A versão foi criada, mas o GitHub não aceita o arquivo vindo de um aplicativo. Suba o APK pelo painel do Windows."
+        : erro.message,
+      "erro"
+    );
   } finally {
     botao.disabled = false;
   }
