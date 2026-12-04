@@ -188,6 +188,14 @@ const CANAIS = [
     uploads: "UUVhzwawOpbEvgYv9I__aHtA",
     foto:
       "https://yt3.ggpht.com/KYIzzfnHf9sj89KewWoe4d53cNtMkHP04LgppveGW0pCryF7ZyrHPzaSy5H9zwJLvXpUMG5Jo0A=s800-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    tipo: "canal",
+    id: "UCN98qw5p418Hh_plk8X0CbA",
+    nome: "霸天短剧",
+    uploads: "UUN98qw5p418Hh_plk8X0CbA",
+    foto:
+      "https://yt3.ggpht.com/QsqncF3f0RQ24j1-RRymDWnQ9ClXrIBoPrVxRboOXVrLU0fNPBPR3gD7PUFH1PG-20117K5EprM=s800-c-k-c0x00ffffff-no-rj"
   }
 ];
 
