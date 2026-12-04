@@ -223,6 +223,14 @@ const CANAIS = [
     views: 111250329,
     foto:
       "https://i.ytimg.com/vi/dqCGNrQ6N_o/maxresdefault.jpg"
+  },
+  {
+    tipo: "canal",
+    id: "UCte9lcLoTgCzR67eKJGV4lQ",
+    nome: "초능력 드라마",
+    uploads: "UUte9lcLoTgCzR67eKJGV4lQ",
+    foto:
+      "https://yt3.ggpht.com/pGdKF6Y1HcdbhJQ66mfUEScoSb4hMexOIZbr4F8XpRzx5Frs9pRcmjJj5BslJRp7woh-PxB3LA=s800-c-k-c0x00ffffff-no-rj"
   }
 ];
 
