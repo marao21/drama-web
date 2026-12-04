@@ -445,3 +445,22 @@ main {
   width: 34px;
   height: 34px;
 }
+
+/* Quatro abas no rodapé, não três. */
+.rodape {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.rodape-item {
+  font-size: 0.74rem;
+}
+
+input[type="file"] {
+  width: 100%;
+  padding: 10px;
+  border: 1px dashed var(--linha);
+  border-radius: 9px;
+  background: var(--fundo-alto);
+  color: var(--texto-fraco);
+  font-size: 0.84rem;
+}

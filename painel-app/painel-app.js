@@ -215,9 +215,168 @@ $("forma-canal").addEventListener("submit", async (evento) => {
   }
 });
 
+/* ------------------------------------------------------------ versões */
+
+const REPO = "marao21/drama-web";
+const GUARDA_TOKEN = "movdrama.painel.token";
+
+const token = () => localStorage.getItem(GUARDA_TOKEN) || "";
+
+async function noGitHub(caminho, opcoes = {}) {
+  const t = token();
+  const resposta = await fetch(`https://api.github.com${caminho}`, {
+    ...opcoes,
+    headers: {
+      Accept: "application/vnd.github+json",
+      ...(t ? { Authorization: `Bearer ${t}` } : {}),
+      ...(opcoes.headers || {})
+    }
+  });
+  if (!resposta.ok) {
+    const texto = await resposta.text();
+    if (resposta.status === 401 || resposta.status === 403) {
+      throw new Error("O GitHub recusou o token. Confira se ele tem Contents: Read and write.");
+    }
+    throw new Error(`O GitHub respondeu ${resposta.status}: ${texto.slice(0, 120)}`);
+  }
+  return resposta.status === 204 ? null : resposta.json();
+}
+
+function proximaVersao(releases) {
+  const numeros = (releases || [])
+    .map((r) => /^v?(\d+)\.(\d+)\.(\d+)$/.exec(r.tag_name || ""))
+    .filter(Boolean)
+    .map((m) => [Number(m[1]), Number(m[2]), Number(m[3])])
+    .sort((a, b) => b[0] - a[0] || b[1] - a[1] || b[2] - a[2]);
+  if (!numeros.length) return "v1.0.0";
+  const [a, b, c] = numeros[0];
+  return `v${a}.${b}.${c + 1}`;
+}
+
+function desenharVersoes(releases) {
+  const lista = $("lista-versoes");
+  limpar(lista);
+
+  if (!releases.length) {
+    lista.appendChild(el("li", { classe: "vazio", texto: "Nenhuma versão publicada ainda." }));
+    return;
+  }
+
+  releases.forEach((r, i) => {
+    const apagar = el("button", { classe: "tirar", type: "button", texto: "Apagar" });
+    apagar.addEventListener("click", async () => {
+      if (!token()) return avisar("aviso-versao", "Guarde o token do GitHub primeiro.", "erro");
+      if (!confirm(`Apagar a versão ${r.tag_name}?`)) return;
+      apagar.disabled = true;
+      try {
+        await noGitHub(`/repos/${REPO}/releases/${r.id}`, { method: "DELETE" });
+        // A etiqueta fica para trás quando só a versão é apagada.
+        await noGitHub(`/repos/${REPO}/git/refs/tags/${r.tag_name}`, { method: "DELETE" }).catch(() => {});
+        await carregarVersoes();
+        avisar("aviso-versao", `${r.tag_name} apagada.`, "bom");
+      } catch (erro) {
+        avisar("aviso-versao", erro.message, "erro");
+        apagar.disabled = false;
+      }
+    });
+
+    lista.appendChild(
+      el("li", { classe: "canal" }, [
+        el("div", { classe: "canal-nome" }, [
+          el("b", { texto: `${r.tag_name}${i === 0 ? "  ·  é a que baixam" : ""}` }),
+          el("span", { texto: quando(r.published_at) })
+        ]),
+        apagar
+      ])
+    );
+  });
+}
+
+async function carregarVersoes() {
+  try {
+    const releases = await noGitHub(`/repos/${REPO}/releases?per_page=30`);
+    desenharVersoes(releases);
+    const campo = $("campo-versao");
+    if (!campo.value.trim()) campo.value = proximaVersao(releases);
+  } catch (erro) {
+    avisar("aviso-versao", erro.message, "erro");
+  }
+  $("cartao-token").hidden = false;
+  $("aviso-token").textContent = token() ? "Token guardado neste aparelho." : "";
+}
+
+$("botao-token").addEventListener("click", () => {
+  const campo = $("campo-token");
+  const valor = campo.value.trim();
+  if (!valor) {
+    localStorage.removeItem(GUARDA_TOKEN);
+    avisar("aviso-token", "Token apagado deste aparelho.");
+    return;
+  }
+  localStorage.setItem(GUARDA_TOKEN, valor);
+  campo.value = "";
+  avisar("aviso-token", "Token guardado neste aparelho.", "bom");
+});
+
+$("botao-publicar").addEventListener("click", async () => {
+  const arquivo = $("campo-arquivo").files[0];
+  const versao = $("campo-versao").value.trim();
+  if (!token()) return avisar("aviso-versao", "Guarde o token do GitHub primeiro.", "erro");
+  if (!arquivo) return avisar("aviso-versao", "Escolha o APK no telefone.", "erro");
+  if (!versao) return avisar("aviso-versao", "Dê um nome à versão, como v1.0.0.", "erro");
+
+  const botao = $("botao-publicar");
+  botao.disabled = true;
+  avisar("aviso-versao", "Enviando… um APK leva um tempo.");
+  try {
+    // Versão que já existe recebe o arquivo por cima; versão nova é criada.
+    let release = await noGitHub(`/repos/${REPO}/releases/tags/${versao}`).catch(() => null);
+    if (!release) {
+      release = await noGitHub(`/repos/${REPO}/releases`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tag_name: versao, name: `MovDrama ${versao}`, body: `Versão ${versao}.` })
+      });
+    }
+
+    // O nome do anexo é sempre o mesmo, para o endereço de download não
+    // mudar: o antigo sai antes de o novo entrar.
+    const velho = (release.assets || []).find((a) => a.name === "MovDrama.apk");
+    if (velho) await noGitHub(`/repos/${REPO}/releases/assets/${velho.id}`, { method: "DELETE" });
+
+    const bytes = await arquivo.arrayBuffer();
+    const envio = await fetch(
+      `https://uploads.github.com/repos/${REPO}/releases/${release.id}/assets?name=MovDrama.apk`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token()}`,
+          Accept: "application/vnd.github+json",
+          "Content-Type": "application/vnd.android.package-archive"
+        },
+        body: bytes
+      }
+    );
+    if (!envio.ok) throw new Error(`O envio falhou: ${envio.status}`);
+
+    $("campo-versao").value = "";
+    await carregarVersoes();
+    avisar("aviso-versao", `${versao} publicada com ${(arquivo.size / 1048576).toFixed(1)} MB.`, "bom");
+  } catch (erro) {
+    avisar("aviso-versao", erro.message, "erro");
+  } finally {
+    botao.disabled = false;
+  }
+});
+
 /* ------------------------------------------------------------- as abas */
 
-const PAGINAS = { resumo: "pagina-resumo", pessoas: "pagina-pessoas", canais: "pagina-canais" };
+const PAGINAS = {
+  resumo: "pagina-resumo",
+  pessoas: "pagina-pessoas",
+  canais: "pagina-canais",
+  versoes: "pagina-versoes"
+};
 
 function abrirAba(nome) {
   for (const [chave, id] of Object.entries(PAGINAS)) $(id).hidden = chave !== nome;
@@ -228,6 +387,7 @@ function abrirAba(nome) {
   }
   if (nome === "pessoas") carregarPessoas();
   if (nome === "canais") carregarCanais();
+  if (nome === "versoes") carregarVersoes();
 }
 
 for (const nome of Object.keys(PAGINAS)) {
@@ -238,6 +398,7 @@ $("botao-atualizar").addEventListener("click", () => {
   const aberta = Object.keys(PAGINAS).find((n) => !$(PAGINAS[n]).hidden);
   if (aberta === "pessoas") carregarPessoas();
   else if (aberta === "canais") carregarCanais();
+  else if (aberta === "versoes") carregarVersoes();
   else carregarResumo();
 });
 
