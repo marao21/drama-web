@@ -172,6 +172,14 @@ const CANAIS = [
     uploads: "UUn8iB5HDRqXoINt7LWPeYVw",
     foto:
       "https://yt3.ggpht.com/Y0g5F21jkQTXYk_J363Ax9v2iEe6i7SpOH8FIvDwrHLOURN-Q72yLfpSc_EZ0LjFATmp6tGNrQ=s800-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    tipo: "canal",
+    id: "UC2gbu9rIBpjZ1yJ79Of-_-A",
+    nome: "辰曜剧场TV",
+    uploads: "UU2gbu9rIBpjZ1yJ79Of-_-A",
+    foto:
+      "https://yt3.ggpht.com/-UYER5cLUc_Zl89_nLhY5tFRasBXeEL7CLG89JJ2XQFp_vvo17BEsi3BH6wTcFU11AARW8ikuw=s800-c-k-c0x00ffffff-no-rj"
   }
 ];
 
