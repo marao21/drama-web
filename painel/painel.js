@@ -217,6 +217,31 @@ async function carregarCanais() {
   const dados = await pedir("/api/canais");
   if (dados.semProjeto) return;
   desenharCanais(dados.canais);
+  contarVideos();
+}
+
+/**
+ * Quantos vídeos há em cada canal, e no total.
+ *
+ * Vem depois da lista, numa chamada à parte: a banca aparece na hora, e os
+ * números chegam quando o YouTube responder.
+ */
+async function contarVideos() {
+  try {
+    const dados = await pedir("/api/canais/numeros");
+    if (dados.erro) return;
+    for (const li of document.querySelectorAll("#lista-canais .canal")) {
+      const id = li.querySelector(".canal-nome span").textContent;
+      const n = dados.numeros[id];
+      if (!n) continue;
+      li.querySelector(".canal-nome span").textContent =
+        `${id}  ·  ${n.videos.toLocaleString("pt-BR")} vídeos`;
+    }
+    $("conta-canais").textContent =
+      `${dados.canais} canais  ·  ${dados.total.toLocaleString("pt-BR")} vídeos`;
+  } catch (e) {
+    /* sem os números a banca continua servindo: eles são um extra */
+  }
 }
 
 /* ---------------------------------------------------------------- ligação */

@@ -759,6 +759,21 @@ const servidor = http.createServer(async (req, res) => {
       return responder(res, 200, { ...eco, ...git });
     }
 
+    // Quantos vídeos cada canal tem, direto do YouTube: é o número que ele
+    // mantém, e uma chamada responde por até cinquenta canais.
+    if (url.pathname === "/api/canais/numeros" && req.method === "GET") {
+      const chave = chaveYoutube();
+      if (!chave) return responder(res, 200, { numeros: {}, erro: "Sem YOUTUBE_API_KEY no .env." });
+      const canais = lerCanais();
+      try {
+        const numeros = await youtube().numerosDosCanais(canais.map((c) => c.id), chave);
+        const total = Object.values(numeros).reduce((soma, n) => soma + n.videos, 0);
+        return responder(res, 200, { numeros, total, canais: canais.length });
+      } catch (erro) {
+        return responder(res, 200, { numeros: {}, erro: erro.message });
+      }
+    }
+
     if (url.pathname === "/api/canais" && req.method === "GET") {
       return responder(res, 200, { canais: lerCanais() });
     }

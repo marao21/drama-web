@@ -168,6 +168,30 @@ async function acharCanal(bruto, chave) {
 }
 
 /**
+ * Quantos vídeos cada canal tem, e quantos inscritos.
+ *
+ * Uma chamada só responde por até cinquenta canais e custa uma unidade de
+ * cota — o mesmo que perguntar por um. É o número que o YouTube mantém, não
+ * uma contagem nossa: não é preciso varrer nada.
+ */
+async function numerosDosCanais(ids, chave) {
+  const numeros = {};
+  for (let i = 0; i < ids.length; i += 50) {
+    const lote = ids.slice(i, i + 50);
+    const corpo = await pedir("channels", { part: "statistics", id: lote.join(",") }, chave);
+    for (const canal of corpo.items || []) {
+      const e = canal.statistics || {};
+      numeros[canal.id] = {
+        videos: Number(e.videoCount || 0),
+        inscritos: Number(e.subscriberCount || 0),
+        views: Number(e.viewCount || 0)
+      };
+    }
+  }
+  return numeros;
+}
+
+/**
  * As novelas de um canal.
  *
  * Existem dois feitios de canal de novelinha, e o app precisa dos dois:
@@ -348,6 +372,7 @@ async function umaPlaylist(playlistId, chave) {
 
 const ponte = {
   acharCanal,
+  numerosDosCanais,
   seriesDoCanal,
   episodiosDaPlaylist,
   umaPlaylist,
