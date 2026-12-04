@@ -212,6 +212,17 @@ const CANAIS = [
     uploads: "UUgxf1xvw1Ecf-eyrAOogcAQ",
     foto:
       "https://yt3.ggpht.com/vepsA7wQ61AsSzyfhQSpIImKWi9qT4bIaOwkp70Ld_6OI1drryA2oTy7PY57RJ4uShCtjPyJfFg=s800-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    tipo: "video",
+    id: "vid:gxryVDohqGM",
+    nome: "Riem do entregador pobre! Bela lhe dá 500 yuans: sistema devolve 10 vezes e ele vira milionário!",
+    video: "gxryVDohqGM",
+    canal: "Rei do Caos",
+    segundos: 7596,
+    views: 11265,
+    foto:
+      "https://i.ytimg.com/vi/gxryVDohqGM/maxresdefault.jpg"
   }
 ];
 
