@@ -180,6 +180,14 @@ const CANAIS = [
     uploads: "UU2gbu9rIBpjZ1yJ79Of-_-A",
     foto:
       "https://yt3.ggpht.com/-UYER5cLUc_Zl89_nLhY5tFRasBXeEL7CLG89JJ2XQFp_vvo17BEsi3BH6wTcFU11AARW8ikuw=s800-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    tipo: "canal",
+    id: "UCVhzwawOpbEvgYv9I__aHtA",
+    nome: "洛洛短剧DramaClub",
+    uploads: "UUVhzwawOpbEvgYv9I__aHtA",
+    foto:
+      "https://yt3.ggpht.com/KYIzzfnHf9sj89KewWoe4d53cNtMkHP04LgppveGW0pCryF7ZyrHPzaSy5H9zwJLvXpUMG5Jo0A=s800-c-k-c0x00ffffff-no-rj"
   }
 ];
 
