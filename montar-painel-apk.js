@@ -42,6 +42,8 @@ const env = lerEnv();
 const faltando = ["YOUTUBE_API_KEY", "SUPABASE_URL", "SUPABASE_ANON_KEY", "PAINEL_SENHA"].filter(
   (c) => !env[c]
 );
+// O token do GitHub é opcional: sem ele o painel ainda lista as versões,
+// e pede um na própria tela para publicar e apagar.
 if (faltando.length) {
   console.error(`Faltam no .env: ${faltando.join(", ")}`);
   process.exit(1);
@@ -80,6 +82,7 @@ window.CHAVES = ${JSON.stringify(
   {
     youtube: env.YOUTUBE_API_KEY,
     painel: env.PAINEL_SENHA,
+    github: env.GITHUB_TOKEN || "",
     nuvem: { url: env.SUPABASE_URL, chave: env.SUPABASE_ANON_KEY }
   },
   null,
@@ -89,4 +92,8 @@ window.CHAVES = ${JSON.stringify(
 fs.writeFileSync(path.join(DESTINO, "chaves.js"), chaves);
 
 console.log(`painel-nativo pronto: ${ARQUIVOS.length + 1} arquivos`);
-console.log("Este APK leva a senha do painel. Não publique e não repasse.");
+console.log(
+  env.GITHUB_TOKEN
+    ? "Este APK leva a senha do painel e o token do GitHub. Não publique e não repasse."
+    : "Este APK leva a senha do painel. Não publique e não repasse."
+);

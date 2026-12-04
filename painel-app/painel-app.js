@@ -220,7 +220,13 @@ $("forma-canal").addEventListener("submit", async (evento) => {
 const REPO = "marao21/drama-web";
 const GUARDA_TOKEN = "movdrama.painel.token";
 
-const token = () => localStorage.getItem(GUARDA_TOKEN) || "";
+/**
+ * O token do GitHub: o que veio dentro do app, ou o que foi colado aqui.
+ *
+ * O colado tem precedência, para dar como trocar sem gerar APK novo quando
+ * o embutido for revogado.
+ */
+const token = () => localStorage.getItem(GUARDA_TOKEN) || C.github || "";
 
 async function noGitHub(caminho, opcoes = {}) {
   const t = token();
@@ -301,8 +307,14 @@ async function carregarVersoes() {
   } catch (erro) {
     avisar("aviso-versao", erro.message, "erro");
   }
-  $("cartao-token").hidden = false;
-  $("aviso-token").textContent = token() ? "Token guardado neste aparelho." : "";
+  // Com token embutido, o cartão vira um detalhe de manutenção: só
+  // interessa a quem for trocá-lo.
+  $("cartao-token").hidden = Boolean(C.github) && !localStorage.getItem(GUARDA_TOKEN);
+  $("aviso-token").textContent = localStorage.getItem(GUARDA_TOKEN)
+    ? "Usando o token colado neste aparelho."
+    : C.github
+      ? "Usando o token que veio no app."
+      : "";
 }
 
 $("botao-token").addEventListener("click", () => {
