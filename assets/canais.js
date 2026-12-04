@@ -231,14 +231,6 @@ const CANAIS = [
     uploads: "UUte9lcLoTgCzR67eKJGV4lQ",
     foto:
       "https://yt3.ggpht.com/pGdKF6Y1HcdbhJQ66mfUEScoSb4hMexOIZbr4F8XpRzx5Frs9pRcmjJj5BslJRp7woh-PxB3LA=s800-c-k-c0x00ffffff-no-rj"
-  },
-  {
-    tipo: "canal",
-    id: "UCVRGRH2goft4HQ6fWkq-j7g",
-    nome: "Choque de Drama",
-    uploads: "UUVRGRH2goft4HQ6fWkq-j7g",
-    foto:
-      "https://yt3.ggpht.com/oatUk3nrQOJRJrUEitycqxFoXuFGzMUCxqBf_u9yUbqAhNk0DbOe8QHy_2MF_8YAHkkJ9-AliyY=s800-c-k-c0x00ffffff-no-rj"
   }
 ];
 
