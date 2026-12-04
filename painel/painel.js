@@ -198,7 +198,9 @@ function desenharCanais(canais) {
         canal.foto ? el("img", { src: canal.foto, alt: "", loading: "lazy" }) : el("img", { alt: "" }),
         el("div", { classe: "canal-nome" }, [
           el("b", { texto: canal.nome }),
-          el("span", { texto: canal.id })
+          el("span", {
+            texto: canal.tipo === "video" ? `vídeo · ${canal.canal || ""}`.trim() : canal.id
+          })
         ]),
         tirar
       ])

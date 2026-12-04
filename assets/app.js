@@ -402,13 +402,24 @@ async function juntarComAConta() {
 async function bancaDaNuvem(nuvem) {
   if (!nuvem || !nuvem.url || !nuvem.chave) return null;
   try {
-    const resposta = await fetch(`${nuvem.url}/rest/v1/canais?select=id,nome,uploads,foto&order=ordem`, {
+    const colunas = "id,nome,uploads,foto,tipo,video,segundos,views,canal";
+    const resposta = await fetch(`${nuvem.url}/rest/v1/canais?select=${colunas}&order=ordem`, {
       headers: { apikey: nuvem.chave, Authorization: `Bearer ${nuvem.chave}` }
     });
     if (!resposta.ok) return null;
     const linhas = await resposta.json();
     if (!Array.isArray(linhas) || !linhas.length) return null;
-    return linhas.map((c) => ({ tipo: "canal", id: c.id, nome: c.nome, uploads: c.uploads, foto: c.foto }));
+    return linhas.map((c) => ({
+      tipo: c.tipo || "canal",
+      id: c.id,
+      nome: c.nome,
+      uploads: c.uploads,
+      foto: c.foto,
+      video: c.video,
+      segundos: c.segundos || 0,
+      views: c.views || 0,
+      canal: c.canal || ""
+    }));
   } catch (e) {
     return null;
   }
@@ -451,6 +462,25 @@ async function carregarSeries(forcar) {
   const juntas = [];
 
   for (const item of estado.canais) {
+    // Vídeo solto: a novela já está pronta na própria linha da banca, sem
+    // varrer canal nenhum. É o caso de quem quer uma novela só, de um canal
+    // que não interessa inteiro.
+    if (item.tipo === "video" && item.video) {
+      juntas.push({
+        playlist: `vid:${item.video}`,
+        tipo: "video",
+        video: item.video,
+        titulo: item.nome,
+        capa: item.foto,
+        canal: item.canal || item.nome,
+        canalId: item.id,
+        segundos: item.segundos || 0,
+        views: item.views || 0,
+        descricao: ""
+      });
+      continue;
+    }
+
     if (item.tipo === "playlist") {
       juntas.push({
         playlist: item.playlist,
@@ -479,6 +509,7 @@ async function carregarSeries(forcar) {
 async function puxarMaisSeries() {
   const problemas = [];
   const aindaFaltam = [];
+  const jaEsta = new Set(estado.series.map((s) => s.playlist));
 
   for (const pendente of estado.pendentes) {
     const item = pendente.canal;
@@ -494,7 +525,14 @@ async function puxarMaisSeries() {
           uploads: item.uploads || "",
           pagina: pagina || ""
         });
-        for (const serie of resposta.series) estado.series.push(serie);
+        for (const serie of resposta.series) {
+          // Vídeo posto a dedo na banca pode ser o mesmo que a varredura do
+          // canal traz. Quem chegou primeiro fica: senão a novela apareceria
+          // duas vezes na grade.
+          if (jaEsta.has(serie.playlist)) continue;
+          jaEsta.add(serie.playlist);
+          estado.series.push(serie);
+        }
         pagina = resposta.proxima || "";
         if (!pagina) break;
       }

@@ -155,8 +155,20 @@ const CANAIS = [
 `;
 
   const corpo = canais
-    .map(
-      (c) => `  {
+    .map((c) =>
+      c.tipo === "video"
+        ? `  {
+    tipo: "video",
+    id: ${JSON.stringify(c.id)},
+    nome: ${JSON.stringify(c.nome)},
+    video: ${JSON.stringify(c.video || "")},
+    canal: ${JSON.stringify(c.canal || "")},
+    segundos: ${Number(c.segundos || 0)},
+    views: ${Number(c.views || 0)},
+    foto:
+      ${JSON.stringify(c.foto || "")}
+  }`
+        : `  {
     tipo: "canal",
     id: ${JSON.stringify(c.id)},
     nome: ${JSON.stringify(c.nome)},
@@ -186,12 +198,20 @@ else if (typeof window !== "undefined") window.CANAIS = CANAIS;
  * arquivo existe para quem lê de fora.
  */
 function gravarChannelsJson(canais) {
-  const lista = canais.map((c) => ({
-    id: c.id,
-    name: c.nome,
-    uploads: c.uploads,
-    thumbnail: c.foto || ""
-  }));
+  const lista = canais.map((c) =>
+    c.tipo === "video"
+      ? {
+          id: c.id,
+          kind: "video",
+          name: c.nome,
+          video: c.video || "",
+          channel: c.canal || "",
+          seconds: c.segundos || 0,
+          views: c.views || 0,
+          thumbnail: c.foto || ""
+        }
+      : { id: c.id, kind: "channel", name: c.nome, uploads: c.uploads, thumbnail: c.foto || "" }
+  );
   fs.writeFileSync(path.join(RAIZ, "channels.json"), JSON.stringify(lista, null, 2) + "\n", "utf8");
   return lista.length;
 }
@@ -256,7 +276,17 @@ async function espelharNaNuvem(canais) {
     },
     body: JSON.stringify({
       senha: senhaDoPainel(),
-      lista: canais.map((c) => ({ id: c.id, nome: c.nome, uploads: c.uploads, foto: c.foto || "" }))
+      lista: canais.map((c) => ({
+        id: c.id,
+        nome: c.nome,
+        uploads: c.uploads || "",
+        foto: c.foto || "",
+        tipo: c.tipo || "canal",
+        video: c.video || null,
+        segundos: c.segundos || 0,
+        views: c.views || 0,
+        canal: c.canal || null
+      }))
     })
   });
   if (!resposta.ok) throw new Error(`A nuvem recusou a banca: ${resposta.status}`);
@@ -766,7 +796,10 @@ const servidor = http.createServer(async (req, res) => {
       if (!chave) return responder(res, 200, { numeros: {}, erro: "Sem YOUTUBE_API_KEY no .env." });
       const canais = lerCanais();
       try {
-        const numeros = await youtube().numerosDosCanais(canais.map((c) => c.id), chave);
+        const soCanais = canais.filter((c) => c.tipo !== "video");
+        const numeros = await youtube().numerosDosCanais(soCanais.map((c) => c.id), chave);
+        // Vídeo solto é uma novela só: não há o que perguntar ao YouTube.
+        for (const v of canais.filter((c) => c.tipo === "video")) numeros[v.id] = { videos: 1 };
         const total = Object.values(numeros).reduce((soma, n) => soma + n.videos, 0);
         return responder(res, 200, { numeros, total, canais: canais.length });
       } catch (erro) {
@@ -785,8 +818,40 @@ const servidor = http.createServer(async (req, res) => {
       const chave = chaveYoutube();
       if (!chave) return responder(res, 400, { erro: "Sem YOUTUBE_API_KEY no .env do projeto." });
 
-      const achado = await youtube().acharCanal(ref, chave);
+      const yt = youtube();
       const canais = lerCanais();
+      const pedido = yt.entenderReferencia(ref);
+
+      // Endereço de vídeo entra como novela de um vídeo só; endereço de
+      // canal entra como canal inteiro. Quem decide é o que foi colado.
+      if (pedido && pedido.tipo === "video") {
+        const v = await yt.umVideo(pedido.valor, chave);
+        const id = `vid:${v.video}`;
+        if (canais.some((c) => c.id === id)) {
+          return responder(res, 409, { erro: `"${v.titulo}" já está na banca.` });
+        }
+        canais.push({
+          tipo: "video",
+          id,
+          nome: v.titulo,
+          video: v.video,
+          canal: v.canal,
+          segundos: v.segundos,
+          views: v.views,
+          foto: v.capa
+        });
+        gravarCanais(canais);
+        const ecoDoVideo = await espelharNaNuvem(canais).catch((erro) => ({ nuvem: false, erro: erro.message }));
+        const gitDoVideo = await publicarNoGit();
+        return responder(res, 200, {
+          canal: { nome: v.titulo, video: v.video },
+          canais,
+          ...ecoDoVideo,
+          ...gitDoVideo
+        });
+      }
+
+      const achado = await yt.acharCanal(ref, chave);
       if (canais.some((c) => c.id === achado.id)) {
         return responder(res, 409, { erro: `${achado.nome} já está na banca.` });
       }

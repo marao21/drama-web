@@ -123,12 +123,21 @@ function entenderReferencia(bruto) {
     } catch (e) {
       return null;
     }
+    // O v= manda sobre o list=: colar o endereço de um vídeo que por acaso
+    // está numa playlist quer dizer aquele vídeo, não a playlist inteira.
+    const video = url.searchParams.get("v");
+    if (video) return { tipo: "video", valor: video };
+    if (/youtu\.be$/i.test(url.hostname)) {
+      const curto = url.pathname.split("/").filter(Boolean)[0];
+      if (curto) return { tipo: "video", valor: curto };
+    }
     const lista = url.searchParams.get("list");
     if (lista) return { tipo: "playlist", valor: lista };
 
     const partes = url.pathname.split("/").filter(Boolean);
     for (let i = 0; i < partes.length; i += 1) {
       const parte = partes[i];
+      if (parte === "shorts" && partes[i + 1]) return { tipo: "video", valor: partes[i + 1] };
       if (parte.startsWith("@")) return { tipo: "arroba", valor: parte };
       if (parte === "channel" && partes[i + 1]) return { tipo: "id", valor: partes[i + 1] };
       if ((parte === "user" || parte === "c") && partes[i + 1]) return { tipo: "usuario", valor: partes[i + 1] };
@@ -139,6 +148,8 @@ function entenderReferencia(bruto) {
   if (texto.startsWith("@")) return { tipo: "arroba", valor: texto };
   if (/^UC[\w-]{20,}$/.test(texto)) return { tipo: "id", valor: texto };
   if (/^(PL|UU|OL|RD)[\w-]{10,}$/.test(texto)) return { tipo: "playlist", valor: texto };
+  // Um id de vídeo são onze caracteres, e não se parece com nome de canal.
+  if (/^[\w-]{11}$/.test(texto)) return { tipo: "video", valor: texto };
   return { tipo: "arroba", valor: `@${texto}` };
 }
 
@@ -164,6 +175,33 @@ async function acharCanal(bruto, chave) {
     foto: melhorCapa(canal.snippet.thumbnails),
     uploads: canal.contentDetails.relatedPlaylists.uploads,
     inscritos: (canal.statistics && canal.statistics.subscriberCount) || null
+  };
+}
+
+/**
+ * Um vídeo solto, para entrar na banca sem o canal dele.
+ *
+ * É a mesma informação que o app usa para qualquer novela de vídeo único:
+ * título, capa, duração e quantos viram. O que muda é a origem — aqui não
+ * se varre canal nenhum, pergunta-se por aquele vídeo e pronto.
+ */
+async function umVideo(id, chave) {
+  const corpo = await pedir("videos", { part: "snippet,contentDetails,statistics", id }, chave);
+  const video = corpo.items && corpo.items[0];
+  if (!video) throw falha(404, "Não achei esse vídeo no YouTube. Confira o endereço.", "video_nao_achado");
+
+  const e = video.statistics || {};
+  return {
+    video: id,
+    titulo: video.snippet.title,
+    descricao: video.snippet.description || "",
+    capa: melhorCapa(video.snippet.thumbnails),
+    canal: video.snippet.channelTitle || "",
+    canalId: video.snippet.channelId || "",
+    publicado: video.snippet.publishedAt,
+    segundos: duracaoEmSegundos(video.contentDetails.duration),
+    views: Number(e.viewCount || 0),
+    curtidas: Number(e.likeCount || 0)
   };
 }
 
@@ -372,6 +410,7 @@ async function umaPlaylist(playlistId, chave) {
 
 const ponte = {
   acharCanal,
+  umVideo,
   numerosDosCanais,
   seriesDoCanal,
   episodiosDaPlaylist,

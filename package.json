@@ -1,6 +1,6 @@
 {
   "name": "drama-web",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "private": true,
   "description": "App de novelinhas de drama em episodios: capas em grade e play no player oficial do YouTube.",
   "scripts": {

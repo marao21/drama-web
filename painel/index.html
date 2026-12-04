@@ -106,15 +106,15 @@
       <!-- 3. Canais -->
       <section class="pagina" id="pagina-canais" hidden>
         <div class="cartao">
-          <h2>Pôr um canal na banca</h2>
+          <h2>Pôr na banca</h2>
           <p class="fraco">
-            Cole o endereço do canal ou só o <b>@</b> dele. O painel pergunta
-            ao YouTube quem é, guarda a playlist de uploads junto — assim o
-            app não gasta chamada depois — e escreve em
-            <code>assets/canais.js</code>.
+            Cole o endereço de um <b>canal</b> (ou só o @ dele) para trazer
+            tudo o que ele publica, ou o endereço de um <b>vídeo</b> para
+            trazer só aquela novela. O painel vê qual é dos dois e pergunta
+            ao YouTube o resto.
           </p>
           <form class="linha" id="forma-canal">
-            <input id="campo-canal" type="text" placeholder="https://youtube.com/@canal ou @canal" autocomplete="off" />
+            <input id="campo-canal" type="text" placeholder="@canal  ou  youtube.com/watch?v=..." autocomplete="off" />
             <button class="botao-forte" type="submit">Adicionar</button>
           </form>
           <p class="aviso" id="aviso-canal" role="status"></p>

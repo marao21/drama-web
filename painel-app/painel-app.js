@@ -72,7 +72,8 @@ async function funcaoDoBanco(nome, extra) {
 }
 
 async function lerBanca() {
-  const resposta = await fetch(`${NUVEM}/rest/v1/canais?select=id,nome,uploads,foto&order=ordem`, {
+  const colunas = "id,nome,uploads,foto,tipo,video,segundos,views,canal";
+  const resposta = await fetch(`${NUVEM}/rest/v1/canais?select=${colunas}&order=ordem`, {
     headers: cabecalhos()
   });
   if (!resposta.ok) throw new Error(`A nuvem respondeu ${resposta.status}`);
@@ -162,7 +163,9 @@ function desenharCanais(canais) {
         canal.foto ? el("img", { src: canal.foto, alt: "", loading: "lazy" }) : el("img", { alt: "" }),
         el("div", { classe: "canal-nome" }, [
           el("b", { texto: canal.nome }),
-          el("span", { texto: canal.id })
+          el("span", {
+            texto: canal.tipo === "video" ? `vídeo · ${canal.canal || ""}`.trim() : canal.id
+          })
         ]),
         tirar
       ])
@@ -170,9 +173,19 @@ function desenharCanais(canais) {
   }
 }
 
-/** O formato que a função do banco espera. */
+/** O formato que a função do banco espera, nos dois feitios de linha. */
 function paraSalvar(canais) {
-  return canais.map((c) => ({ id: c.id, nome: c.nome, uploads: c.uploads, foto: c.foto || "" }));
+  return canais.map((c) => ({
+    id: c.id,
+    nome: c.nome,
+    uploads: c.uploads || "",
+    foto: c.foto || "",
+    tipo: c.tipo || "canal",
+    video: c.video || null,
+    segundos: c.segundos || 0,
+    views: c.views || 0,
+    canal: c.canal || null
+  }));
 }
 
 async function carregarCanais() {
@@ -194,11 +207,38 @@ $("forma-canal").addEventListener("submit", async (evento) => {
   botao.disabled = true;
   avisar("aviso-canal", "Perguntando ao YouTube quem é…");
   try {
-    const achado = await window.YouTube.acharCanal(ref, CHAVE_YOUTUBE);
+    const pedido = window.YouTube.entenderReferencia(ref);
     const canais = await lerBanca();
+
+    // Link de vídeo traz só aquela novela; link de canal traz o canal
+    // inteiro. Quem decide é o que foi colado.
+    if (pedido && pedido.tipo === "video") {
+      const v = await window.YouTube.umVideo(pedido.valor, CHAVE_YOUTUBE);
+      const id = `vid:${v.video}`;
+      if (canais.some((c) => c.id === id)) throw new Error(`"${v.titulo}" já está na banca.`);
+
+      const comVideo = canais.concat({
+        tipo: "video",
+        id,
+        nome: v.titulo,
+        video: v.video,
+        canal: v.canal,
+        segundos: v.segundos,
+        views: v.views,
+        foto: v.capa
+      });
+      await funcaoDoBanco("painel_salvar_canais", { lista: paraSalvar(comVideo) });
+      campo.value = "";
+      desenharCanais(comVideo);
+      avisar("aviso-canal", `"${v.titulo}" entrou. O app pega na próxima abertura.`, "bom");
+      return;
+    }
+
+    const achado = await window.YouTube.acharCanal(ref, CHAVE_YOUTUBE);
     if (canais.some((c) => c.id === achado.id)) throw new Error(`${achado.nome} já está na banca.`);
 
     const nova = canais.concat({
+      tipo: "canal",
       id: achado.id,
       nome: achado.nome,
       uploads: achado.uploads,
