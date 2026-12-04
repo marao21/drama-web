@@ -212,6 +212,17 @@ const CANAIS = [
     uploads: "UUgxf1xvw1Ecf-eyrAOogcAQ",
     foto:
       "https://yt3.ggpht.com/vepsA7wQ61AsSzyfhQSpIImKWi9qT4bIaOwkp70Ld_6OI1drryA2oTy7PY57RJ4uShCtjPyJfFg=s800-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    tipo: "video",
+    id: "vid:dqCGNrQ6N_o",
+    nome: "She Gave Birth to a Dragon | The Mothers Monster | Full Fantasy Movie 4K",
+    video: "dqCGNrQ6N_o",
+    canal: "MYTHRA",
+    segundos: 1710,
+    views: 111250329,
+    foto:
+      "https://i.ytimg.com/vi/dqCGNrQ6N_o/maxresdefault.jpg"
   }
 ];
 
