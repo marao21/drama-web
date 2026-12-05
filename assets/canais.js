@@ -103,14 +103,6 @@ const CANAIS = [
   },
   {
     tipo: "canal",
-    id: "UCha_flZyWH8pu-14DbUIyKw",
-    nome: "Everflame",
-    uploads: "UUha_flZyWH8pu-14DbUIyKw",
-    foto:
-      "https://yt3.ggpht.com/N4G_tW8D6-SGfh9xTCLiRwTS7eFRr_zrvInbdudW3e1vDkH_bQ87jWwV9qw78v3JsDd-1vHfMg=s800-c-k-c0x00ffffff-no-rj"
-  },
-  {
-    tipo: "canal",
     id: "UCKAH7rpdqhprfzvv4cB5CJA",
     nome: "阿满讲故事Drama",
     uploads: "UUKAH7rpdqhprfzvv4cB5CJA",
