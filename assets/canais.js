@@ -236,6 +236,14 @@ const CANAIS = [
     uploads: "UUfnX8yZaR48dj6_M7X4nZfQ",
     foto:
       "https://yt3.ggpht.com/KCqE6e6qWNUgnex3UMtHIWUCi1tIazQqjkKIP7IAaM14jKPopeOSx1eDP70mgcRFrzHlQC-C=s800-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    tipo: "canal",
+    id: "UCQnhXRLVlz161PmIuqA9e4A",
+    nome: "MYTHRA",
+    uploads: "UUQnhXRLVlz161PmIuqA9e4A",
+    foto:
+      "https://yt3.ggpht.com/XQfFHrgoDvATJARCP7BUG5lLtq_Rky6MWiEXu-KcFDo4-RZL2XqNu0NLmgi-pIO5Xyh0OTjWqw=s800-c-k-c0x00ffffff-no-rj"
   }
 ];
 
