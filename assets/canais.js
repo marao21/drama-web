@@ -244,6 +244,14 @@ const CANAIS = [
     uploads: "UUQnhXRLVlz161PmIuqA9e4A",
     foto:
       "https://yt3.ggpht.com/XQfFHrgoDvATJARCP7BUG5lLtq_Rky6MWiEXu-KcFDo4-RZL2XqNu0NLmgi-pIO5Xyh0OTjWqw=s800-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    tipo: "canal",
+    id: "UCqV2EHu3MkJotRqscO1bY-w",
+    nome: "CANTO DA NOVELA",
+    uploads: "UUqV2EHu3MkJotRqscO1bY-w",
+    foto:
+      "https://yt3.ggpht.com/2GggDajQnTI0eqHguCO5ays6SgXpKCx9TAEw_iTC0OI_X5bYE-MI5qEsKb-nyo1kITXJaDL5DjM=s800-c-k-c0x00ffffff-no-rj"
   }
 ];
 
