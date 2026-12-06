@@ -244,14 +244,6 @@ const CANAIS = [
     uploads: "UUQnhXRLVlz161PmIuqA9e4A",
     foto:
       "https://yt3.ggpht.com/XQfFHrgoDvATJARCP7BUG5lLtq_Rky6MWiEXu-KcFDo4-RZL2XqNu0NLmgi-pIO5Xyh0OTjWqw=s800-c-k-c0x00ffffff-no-rj"
-  },
-  {
-    tipo: "canal",
-    id: undefined,
-    nome: undefined,
-    uploads: undefined,
-    foto:
-      ""
   }
 ];
 
