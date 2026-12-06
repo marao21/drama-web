@@ -252,6 +252,14 @@ const CANAIS = [
     uploads: "UUqV2EHu3MkJotRqscO1bY-w",
     foto:
       "https://yt3.ggpht.com/2GggDajQnTI0eqHguCO5ays6SgXpKCx9TAEw_iTC0OI_X5bYE-MI5qEsKb-nyo1kITXJaDL5DjM=s800-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    tipo: "canal",
+    id: "UCVlkX4WJavfyIsrtMBk8MhA",
+    nome: "Tramas de Ouro TV",
+    uploads: "UUVlkX4WJavfyIsrtMBk8MhA",
+    foto:
+      "https://yt3.ggpht.com/xzLJWh4YGw4ECCIMES4UhtNcKlfDHpJ_H1zGNj6G9oDWJesM8mTNm7WtDtmOBngV1GqjHC-7lw=s800-c-k-c0x00ffffff-no-rj"
   }
 ];
 
