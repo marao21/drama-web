@@ -260,6 +260,14 @@ const CANAIS = [
     uploads: "UUVlkX4WJavfyIsrtMBk8MhA",
     foto:
       "https://yt3.ggpht.com/xzLJWh4YGw4ECCIMES4UhtNcKlfDHpJ_H1zGNj6G9oDWJesM8mTNm7WtDtmOBngV1GqjHC-7lw=s800-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    tipo: "canal",
+    id: "UC3aXSzi7T64FlDj6htssKTg",
+    nome: "Drama Incrível",
+    uploads: "UU3aXSzi7T64FlDj6htssKTg",
+    foto:
+      "https://yt3.ggpht.com/RKTHDToJQzttP3PNPQyHtcv_32SGCxXbEss5s3Ad5UfDHV6c1FVigJkjFy6LFHt3g9SSxsU=s800-c-k-c0x00ffffff-no-rj"
   }
 ];
 
