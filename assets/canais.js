@@ -268,6 +268,14 @@ const CANAIS = [
     uploads: "UU3aXSzi7T64FlDj6htssKTg",
     foto:
       "https://yt3.ggpht.com/RKTHDToJQzttP3PNPQyHtcv_32SGCxXbEss5s3Ad5UfDHV6c1FVigJkjFy6LFHt3g9SSxsU=s800-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    tipo: "canal",
+    id: "UCuKKb8fNg_Ta7N5d-2RFrlw",
+    nome: "PortuFilmes",
+    uploads: "UUuKKb8fNg_Ta7N5d-2RFrlw",
+    foto:
+      "https://yt3.ggpht.com/TXMlTXpXpqOSG14tx2GEXK4VkgCuXLylLM-M0ohoNYapb8VQ-tI7u1AFw7n8sfGE8G7kondS=s800-c-k-c0x00ffffff-no-rj"
   }
 ];
 
