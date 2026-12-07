@@ -276,6 +276,14 @@ const CANAIS = [
     uploads: "UUuKKb8fNg_Ta7N5d-2RFrlw",
     foto:
       "https://yt3.ggpht.com/TXMlTXpXpqOSG14tx2GEXK4VkgCuXLylLM-M0ohoNYapb8VQ-tI7u1AFw7n8sfGE8G7kondS=s800-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    tipo: "canal",
+    id: "UCixjLki-rGrBz1U8OQ5CSDw",
+    nome: "宇宙剧场",
+    uploads: "UUixjLki-rGrBz1U8OQ5CSDw",
+    foto:
+      "https://yt3.ggpht.com/i1PIci0AVtPjEkDPOSVTFK26IVR3rsOBGOEWU_E9NcfYouwBT6R1HeFcWcKpu4HsX7z3QRJduA=s800-c-k-c0x00ffffff-no-rj"
   }
 ];
 
