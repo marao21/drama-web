@@ -284,6 +284,14 @@ const CANAIS = [
     uploads: "UUixjLki-rGrBz1U8OQ5CSDw",
     foto:
       "https://yt3.ggpht.com/i1PIci0AVtPjEkDPOSVTFK26IVR3rsOBGOEWU_E9NcfYouwBT6R1HeFcWcKpu4HsX7z3QRJduA=s800-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    tipo: "canal",
+    id: "UCk7xi8h9uHRQ8TvmPgQKmdw",
+    nome: "Sueño TV",
+    uploads: "UUk7xi8h9uHRQ8TvmPgQKmdw",
+    foto:
+      "https://yt3.ggpht.com/HX8FaeqarM21Ul8ug_nqvden4uYN-j03CKeuzaWykrDWkpEj8qj0TAgTrvOYzib-GI6urjaeyg=s800-c-k-c0x00ffffff-no-rj"
   }
 ];
 
