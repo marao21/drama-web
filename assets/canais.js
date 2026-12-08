@@ -292,6 +292,14 @@ const CANAIS = [
     uploads: "UUk7xi8h9uHRQ8TvmPgQKmdw",
     foto:
       "https://yt3.ggpht.com/HX8FaeqarM21Ul8ug_nqvden4uYN-j03CKeuzaWykrDWkpEj8qj0TAgTrvOYzib-GI6urjaeyg=s800-c-k-c0x00ffffff-no-rj"
+  },
+  {
+    tipo: "canal",
+    id: "UCP5EtTAuQC6KGpc0jsFW21Q",
+    nome: "有夠扯爽劇",
+    uploads: "UUP5EtTAuQC6KGpc0jsFW21Q",
+    foto:
+      "https://yt3.ggpht.com/4dxsofNqefBypZ7UjTbVQsybO_WPiAB327lACIAZ_irBZa-FbtIrqJx16EZIdr7_CKfWZveo=s800-c-k-c0x00ffffff-no-rj"
   }
 ];
 
